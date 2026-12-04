@@ -1,6 +1,6 @@
 import { FileText, Phone, User, Users } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
   EntityEditorShell,
   FormGrid,
@@ -17,6 +17,7 @@ import {
   createAdminOrphan,
   deleteAdminOrphanPhoto,
   getAdminOrphan,
+  listOrphanLists,
   updateAdminOrphan,
   uploadAdminOrphanDocument,
   uploadAdminOrphanPhoto,
@@ -37,6 +38,8 @@ const TABS = [
 export function OrphanEditorPage({ kind }: OrphanEditorPageProps) {
   const { id } = useParams();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const [listNames, setListNames] = useState<string[]>([]);
   const isNew = !id || id === 'new';
   const listPath = kind === 'student' ? '/organization/students' : '/organization/orphans';
   const entityLabel = kind === 'student' ? 'Student' : 'Orphan';
@@ -71,7 +74,16 @@ export function OrphanEditorPage({ kind }: OrphanEditorPageProps) {
     guardianIdNumber: '',
     monthlyAmountPkr: '0',
     discountPkr: '0',
+    // "Add orphan" from an open list pre-fills that list.
+    listName: searchParams.get('list') && searchParams.get('list') !== '__none__' ? searchParams.get('list')! : '',
+    partnerOrg: '',
   });
+
+  useEffect(() => {
+    listOrphanLists(kind)
+      .then((r) => setListNames(r.lists.map((l) => l.name).filter((n): n is string => Boolean(n))))
+      .catch(() => setListNames([]));
+  }, [kind]);
 
   const load = useCallback(async () => {
     if (isNew) return;
@@ -113,6 +125,8 @@ export function OrphanEditorPage({ kind }: OrphanEditorPageProps) {
         guardianIdNumber: o.guardianIdNumber ?? '',
         monthlyAmountPkr: String(o.monthlyAmount?.amount ?? 0),
         discountPkr: '0',
+        listName: o.listName ?? '',
+        partnerOrg: o.partnerOrg ?? '',
       });
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not load record');
@@ -154,6 +168,8 @@ export function OrphanEditorPage({ kind }: OrphanEditorPageProps) {
         status: form.status,
         sex: form.sex,
         monthlyAmountPkr: Number.parseInt(form.monthlyAmountPkr, 10) || 0,
+        listName: form.listName.trim(),
+        partnerOrg: form.partnerOrg.trim(),
       };
 
       const sponsorPatch: Record<string, unknown> =
@@ -183,7 +199,8 @@ export function OrphanEditorPage({ kind }: OrphanEditorPageProps) {
         }
       }
 
-      navigate(listPath);
+      // Back to the list the child is in, so it is visible straight away.
+      navigate(form.listName.trim() ? `${listPath}?list=${encodeURIComponent(form.listName.trim())}` : listPath);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Save failed');
     } finally {
@@ -368,6 +385,37 @@ export function OrphanEditorPage({ kind }: OrphanEditorPageProps) {
               </FormGrid>
             </div>
           </div>
+
+          <FormSection title="List & organization">
+            <FormGrid cols={2}>
+              <div>
+                <FieldLabel htmlFor="listName">List</FieldLabel>
+                <Input
+                  id="listName"
+                  list="orphan-list-names"
+                  value={form.listName}
+                  onChange={(e) => setForm((f) => ({ ...f, listName: e.target.value }))}
+                  placeholder={listNames[0] ? `e.g. ${listNames[0]}` : 'e.g. List 1'}
+                  className="bg-gva-canvas/80"
+                />
+                <datalist id="orphan-list-names">
+                  {listNames.map((n) => (
+                    <option key={n} value={n} />
+                  ))}
+                </datalist>
+              </div>
+              <div>
+                <FieldLabel htmlFor="partnerOrg">Organization</FieldLabel>
+                <Input
+                  id="partnerOrg"
+                  value={form.partnerOrg}
+                  onChange={(e) => setForm((f) => ({ ...f, partnerOrg: e.target.value }))}
+                  placeholder="Partner organization"
+                  className="bg-gva-canvas/80"
+                />
+              </div>
+            </FormGrid>
+          </FormSection>
 
           <FormSection title="Sponsor & donation">
             {kind === 'orphan' ? (

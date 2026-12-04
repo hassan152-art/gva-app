@@ -14,7 +14,7 @@ import { Icon } from '../../components/Icon';
 import { Button } from '../../components/ui';
 import { Box, Page, SectionLabel, Stat, font } from '../../components/donor/Kit';
 import { colors } from '../../theme/tokens';
-import { pkr, useCachedState } from '../../lib/donorApp';
+import { pkrShort, useCachedState } from '../../lib/donorApp';
 
 function PasswordField({ label, value, onChangeText, secure, right }) {
   return (
@@ -166,7 +166,7 @@ export default function ProfileScreen() {
 
       <View style={{ flexDirection: 'row', gap: 10, marginTop: 12 }}>
         <Stat icon="users" label="Sponsored" value={donor ? String(donor.children.length) : dash} tone="green" />
-        <Stat icon="coins" label="Total given" value={donor ? pkr(donor.totals?.paidPkr || 0) : dash} tone="blue" />
+        <Stat icon="coins" label="Total given" value={donor ? pkrShort(donor.totals?.paidPkr || 0) : dash} tone="blue" />
         <Stat icon="clock" label="Pending" value={donor ? String(donor.requests?.pending || 0) : dash} tone="orange" />
       </View>
 

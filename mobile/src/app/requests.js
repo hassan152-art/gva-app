@@ -27,7 +27,8 @@ function Progress({ status }) {
         const on = i <= reached;
         const c = i === 2 && on ? end : on ? colors.green : colors.hairline;
         return (
-          <View key={s} style={{ flex: i < 2 ? 1 : 0, flexDirection: 'row', alignItems: 'center' }}>
+          // Last step keeps its natural width (flex: 0 collapses it to nothing on web and clips "Approved").
+          <View key={s} style={[{ flexDirection: 'row', alignItems: 'center' }, i < 2 ? { flex: 1 } : { flexShrink: 0 }]}>
             <View style={{ alignItems: 'center' }}>
               <View style={{ width: 18, height: 18, borderRadius: 9, backgroundColor: c, alignItems: 'center', justifyContent: 'center' }}>
                 {on ? <Icon name={i === 2 && status === 'rejected' ? 'x' : 'check'} size={11} color={colors.white} strokeWidth={3} /> : null}

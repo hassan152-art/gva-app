@@ -253,7 +253,9 @@ router.get(
                 (SELECT count(*)::int FROM kafalat_sponsors s
                   WHERE EXISTS (SELECT 1 FROM orphans o WHERE o.roster_sponsor_code = s.code)) AS active_sponsors,
                 (SELECT count(*)::int FROM orphans WHERE record_kind = 'orphan') AS orphans,
-                (SELECT count(*)::int FROM orphans WHERE record_kind = 'orphan' AND roster_sponsor_code IS NOT NULL) AS sponsored,
+                (SELECT count(*)::int FROM orphans o WHERE o.record_kind = 'orphan'
+                    AND (o.status = 'sponsored' OR o.roster_sponsor_code IS NOT NULL
+                         OR EXISTS (SELECT 1 FROM sponsorships sp WHERE sp.orphan_id = o.id AND sp.status = 'active'))) AS sponsored,
                 (SELECT COALESCE(sum(d.amount_pkr), 0)::bigint FROM kafalat_donations d WHERE ${OK}) AS donations_pkr,
                 (SELECT count(*)::int FROM kafalat_donations d WHERE ${OK}) AS donations`,
       ),
@@ -532,7 +534,13 @@ router.get(
     const groups = new Map();
     for (const k of pendingKids) {
       const code = codesByOrphan.get(k.id) || null;
-      const key = code || `child:${k.id}`;
+      // No roster code (e.g. an app donor): group that sponsor's children by name + phone,
+      // so one sponsor is one row (and one key in the UI).
+      const key = code
+        ? `code:${code}`
+        : k.sponsorName
+          ? `name:${String(k.sponsorName).trim().toLowerCase()}|${k.sponsorPhone || ''}`
+          : `child:${k.id}`;
       const sp = code ? sponsors.get(code) : null;
       const g = groups.get(key) || {
         sponsorCode: code,

@@ -73,6 +73,14 @@ export function pkr(n) {
   return `PKR ${Math.round(Number(n) || 0).toLocaleString('en-US')}`;
 }
 
+/** Short money for small tiles: 30,000 → "PKR 30K", 1,250,000 → "PKR 1.3M". */
+export function pkrShort(n) {
+  const v = Math.round(Number(n) || 0);
+  if (v >= 1_000_000) return `PKR ${(v / 1_000_000).toFixed(1).replace(/.0$/, '')}M`;
+  if (v >= 10_000) return `PKR ${(v / 1_000).toFixed(v >= 100_000 ? 0 : 1).replace(/.0$/, '')}K`;
+  return pkr(v);
+}
+
 export function fmtDate(iso) {
   if (!iso) return '—';
   const d = new Date(iso);

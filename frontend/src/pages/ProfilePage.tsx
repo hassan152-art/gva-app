@@ -48,7 +48,9 @@ function IconField({
 }
 
 export function ProfilePage() {
-  const sessionUser = getActiveUser();
+  // Read once: getActiveUser() parses storage and returns a new object each call,
+  // which would change `load` on every render and re-fetch the profile in a loop.
+  const [sessionUser] = useState(() => getActiveUser());
   const [user, setUser] = useState<ProfileUser | null>(null);
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');

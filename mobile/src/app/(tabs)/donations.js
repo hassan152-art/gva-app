@@ -127,7 +127,7 @@ export default function DonationsScreen() {
       {has ? (
         <>
           <View style={{ flexDirection: 'row', gap: 10, marginTop: 12 }}>
-            <Stat icon="calendar" label="Pending months" value={String(pendingMonths)} tone={pendingMonths ? 'orange' : 'green'} />
+            <Stat icon="calendar" label="Months due" value={String(pendingMonths)} tone={pendingMonths ? 'orange' : 'green'} />
             <Stat icon="users" label="Children" value={String(data.children?.length || 0)} tone="blue" />
             <Stat icon="receipt" label="Payments" value={String(data.history.length)} tone="green" />
           </View>

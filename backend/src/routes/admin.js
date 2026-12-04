@@ -224,6 +224,9 @@ async function orphanWithSponsor(row, rosterMap = null) {
   dto.rosterSponsor = row.roster_sponsor_code
     ? { code: row.roster_sponsor_code, name: roster?.name || row.roster_sponsor_code, phone: roster?.phone || null }
     : null;
+  dto.listName = (row.list_name || '').trim() || null;
+  dto.partnerOrg = row.partner_org || null;
+  dto.externalId = row.roster_external_id ?? null;
   return dto;
 }
 
@@ -233,6 +236,29 @@ router.get(
   asyncRoute(async (_req, res) => {
     const rows = await query('SELECT id, code, record_kind FROM orphans WHERE code IS NOT NULL');
     res.json({ codes: rows.map((r) => ({ id: String(r.id), code: r.code, kind: r.record_kind })) });
+  }),
+);
+
+/**
+ * GET /admin/orphan-lists?kind=orphan|student — the old portal's "Orphans List Name"
+ * groups with counts: { lists: [{ name, total, sponsored }] }. name null = no list.
+ */
+router.get(
+  '/orphan-lists',
+  asyncRoute(async (req, res) => {
+    const kind = req.query.kind === 'student' ? 'student' : 'orphan';
+    const rows = await query(
+      `SELECT name, total, sponsored FROM (
+         SELECT NULLIF(trim(list_name), '') AS name, count(*)::int AS total,
+                count(*) FILTER (WHERE (status = 'sponsored' OR roster_sponsor_code IS NOT NULL OR EXISTS (SELECT 1 FROM sponsorships s WHERE s.orphan_id = orphans.id AND s.status = 'active')))::int AS sponsored
+           FROM orphans WHERE record_kind = $1
+          GROUP BY 1
+       ) g
+       ORDER BY name IS NULL, regexp_replace(name, '\\d', '', 'g'),
+                NULLIF(regexp_replace(name, '\\D', '', 'g'), '')::numeric NULLS FIRST, name`,
+      [kind],
+    );
+    res.json({ lists: rows });
   }),
 );
 
@@ -367,20 +393,35 @@ router.get(
     const status = req.query.status === 'waiting' || req.query.status === 'sponsored' ? req.query.status : null;
     const q = String(req.query.q || '').trim();
     const like = q ? `%${q.replace(/[%_]/g, '')}%` : null;
-    const pageSize = Math.min(100, Math.max(1, Number.parseInt(String(req.query.pageSize || 25), 10) || 25));
+    const pageSize = Math.min(200, Math.max(1, Number.parseInt(String(req.query.pageSize || 25), 10) || 25));
     const page = Math.max(1, Number.parseInt(String(req.query.page || 1), 10) || 1);
+    // list: '' = all lists, '__none__' = children without a list, otherwise the exact list name.
+    const listParam = String(req.query.list ?? '').trim();
+    const list = listParam === '' ? null : listParam;
 
+    // "Sponsored" matches the list counts and the table badge: status, old-portal sponsor code or an active app sponsorship.
     const where = `WHERE record_kind = $1
-          AND ($2::text IS NULL OR status = $2)
+          AND ($2::text IS NULL
+               OR ($2 = 'sponsored' AND (status = 'sponsored' OR roster_sponsor_code IS NOT NULL OR EXISTS (SELECT 1 FROM sponsorships s WHERE s.orphan_id = orphans.id AND s.status = 'active')))
+               OR ($2 = 'waiting' AND NOT (status = 'sponsored' OR roster_sponsor_code IS NOT NULL OR EXISTS (SELECT 1 FROM sponsorships s WHERE s.orphan_id = orphans.id AND s.status = 'active'))))
           AND ($3::text IS NULL OR code ILIKE $3 OR name_en ILIKE $3 OR name_ar ILIKE $3 OR orphan_id_number ILIKE $3
-               OR roster_sponsor_code ILIKE $3)`;
-    const [{ total }] = await query(`SELECT count(*)::int AS total FROM orphans ${where}`, [kind, status, like]);
+               OR roster_sponsor_code ILIKE $3 OR guardian_name_en ILIKE $3 OR guardian_name_ar ILIKE $3
+               OR partner_org ILIKE $3 OR roster_external_id::text ILIKE $3)
+          AND ($4::text IS NULL
+               OR ($4 = '__none__' AND NULLIF(trim(list_name), '') IS NULL)
+               OR trim(list_name) = $4)`;
+    const [{ total }] = await query(`SELECT count(*)::int AS total FROM orphans ${where}`, [kind, status, like, list]);
+    // Grouped by list (like the old portal), then by code number inside each list.
     const rows = await query(
       `SELECT * FROM orphans ${where}
-        ORDER BY regexp_replace(code, '\\d', '', 'g') NULLS LAST,
-                 NULLIF(regexp_replace(code, '\\D', '', 'g'), '')::int NULLS LAST, code, id DESC
-        LIMIT $4 OFFSET $5`,
-      [kind, status, like, pageSize, (page - 1) * pageSize],
+        ORDER BY NULLIF(trim(list_name), '') IS NULL,
+                 regexp_replace(NULLIF(trim(list_name), ''), '\\d', '', 'g'),
+                 NULLIF(regexp_replace(NULLIF(trim(list_name), ''), '\\D', '', 'g'), '')::numeric NULLS FIRST,
+                 trim(list_name),
+                 regexp_replace(code, '\\d', '', 'g') NULLS LAST,
+                 NULLIF(regexp_replace(code, '\\D', '', 'g'), '')::numeric NULLS LAST, code, id DESC
+        LIMIT $5 OFFSET $6`,
+      [kind, status, like, list, pageSize, (page - 1) * pageSize],
     );
     const ids = rows.map((r) => r.id);
     const codes = [...new Set(rows.map((r) => r.roster_sponsor_code).filter(Boolean))];
@@ -402,6 +443,9 @@ router.get(
       dto.rosterSponsor = r.roster_sponsor_code
         ? { code: r.roster_sponsor_code, name: roster?.name || r.roster_sponsor_code, phone: roster?.phone || null }
         : null;
+      dto.listName = (r.list_name || '').trim() || null;
+      dto.partnerOrg = r.partner_org || null;
+      dto.externalId = r.roster_external_id ?? null;
       return dto;
     });
     res.json({ orphans, total, page, pageSize, pages: Math.max(1, Math.ceil(total / pageSize)) });
@@ -430,8 +474,8 @@ router.post(
          code, record_kind, name_ar, name_en, orphan_id_number,
          guardian_name_ar, guardian_name_en, guardian_id_number,
          location, date_of_birth, whatsapp, monthly_amount_pkr,
-         first_name, last_name, status, sex
-       ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)
+         first_name, last_name, status, sex, list_name, partner_org
+       ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18)
        RETURNING *`,
       [
         code,
@@ -450,6 +494,8 @@ router.post(
         body.nameEn?.split(' ').slice(1).join(' ') || '',
         initialStatus,
         sex,
+        String(body.listName ?? '').trim() || null,
+        String(body.partnerOrg ?? '').trim() || null,
       ],
     );
     const rosterCode = String(body.rosterSponsorCode || '').trim();
@@ -471,6 +517,11 @@ router.patch(
     if (!current) return res.status(404).json({ error: 'Not found' });
 
     const body = req.body || {};
+    const newCode = String(body.code || '').trim();
+    if (newCode && newCode !== current.code) {
+      const clash = await queryOne('SELECT id FROM orphans WHERE code = $1 AND id <> $2', [newCode, id]);
+      if (clash) return res.status(409).json({ error: 'Code already exists' });
+    }
     const monthly =
       body.monthlyAmountPkr !== undefined
         ? Number.parseInt(String(body.monthlyAmountPkr), 10) || 0
@@ -491,7 +542,9 @@ router.patch(
          monthly_amount_pkr = $11,
          status = COALESCE($12, status),
          record_kind = COALESCE($13, record_kind),
-         sex = COALESCE($14, sex)
+         sex = COALESCE($14, sex),
+         list_name = CASE WHEN $16::boolean THEN $17 ELSE list_name END,
+         partner_org = CASE WHEN $18::boolean THEN $19 ELSE partner_org END
        WHERE id = $15 RETURNING *`,
       [
         body.code?.trim() || null,
@@ -509,6 +562,10 @@ router.patch(
         body.recordKind || null,
         body.sex === 'Female' || body.sex === 'Male' ? body.sex : null,
         id,
+        body.listName !== undefined,
+        String(body.listName ?? '').trim() || null,
+        body.partnerOrg !== undefined,
+        String(body.partnerOrg ?? '').trim() || null,
       ],
     );
 

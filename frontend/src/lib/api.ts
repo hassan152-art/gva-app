@@ -56,6 +56,12 @@ export type OrphanProfile = {
   sponsor: SponsorOption | null;
   /** FOP sponsor (donor) who pays this child's kafalat. */
   rosterSponsor?: { code: string; name: string; phone: string | null } | null;
+  /** Old portal "Orphans List Name" (List 1, List 2 …) — admin list only. */
+  listName?: string | null;
+  /** Partner organization from the old portal — admin list only. */
+  partnerOrg?: string | null;
+  /** Numeric orphan ID from the old portal — admin list only. */
+  externalId?: number | null;
 };
 
 export const AUTH_TOKEN_KEY = 'gva_auth_token';

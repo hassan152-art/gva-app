@@ -32,11 +32,17 @@ function CopyRow({ label, value, last }) {
         borderBottomColor: 'rgba(255,255,255,0.16)',
       }}
     >
-      <View style={{ flex: 1 }}>
+      <View style={{ flex: 1, minWidth: 0 }}>
         <Text variant="tiny" color="rgba(255,255,255,0.75)">
           {label}
         </Text>
-        <Text variant="bodyStrong" color={colors.white} selectable style={[font.bold, { marginTop: 2, letterSpacing: 0.4 }]}>
+        <Text
+          variant="bodyStrong"
+          color={colors.white}
+          selectable
+          // Long values (IBAN) use a smaller size so they stay on one line on phones.
+          style={[font.bold, { marginTop: 2, letterSpacing: 0.4 }, String(value).length > 18 ? { fontSize: 13, letterSpacing: 0 } : null]}
+        >
           {value}
         </Text>
       </View>
@@ -378,7 +384,8 @@ export default function GiveScreen() {
             keyboardType="number-pad"
             placeholder="30000"
             placeholderTextColor={colors.placeholder}
-            style={{ flex: 1, minHeight: 48, fontSize: 24, lineHeight: 30, paddingVertical: 6, paddingHorizontal: 0, color: colors.ink, fontFamily: font.bold.fontFamily, includeFontPadding: false, textAlignVertical: 'center', outlineStyle: 'none' }}
+            // minWidth 0: let the input shrink on narrow phones (otherwise it pushes past the card edge).
+            style={{ flex: 1, minWidth: 0, width: '100%', minHeight: 48, fontSize: 24, lineHeight: 30, paddingVertical: 6, paddingHorizontal: 0, color: colors.ink, fontFamily: font.bold.fontFamily, includeFontPadding: false, textAlignVertical: 'center', outlineStyle: 'none' }}
             accessibilityLabel="Amount"
           />
           <Icon name="wallet" size={18} color={colors.muted2} />

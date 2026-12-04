@@ -46,15 +46,25 @@ export function listAdminOrphans(params: {
   kind: 'orphan' | 'student';
   status?: 'waiting' | 'sponsored' | '';
   q?: string;
+  /** '' = all lists, '__none__' = no list, else the list name. */
+  list?: string;
   page?: number;
   pageSize?: number;
 }): Promise<{ orphans: OrphanProfile[]; total: number; page: number; pageSize: number; pages: number }> {
   const qs = new URLSearchParams({ kind: params.kind });
   if (params.status) qs.set('status', params.status);
+  if (params.list) qs.set('list', params.list);
   if (params.q?.trim()) qs.set('q', params.q.trim());
   if (params.page) qs.set('page', String(params.page));
   if (params.pageSize) qs.set('pageSize', String(params.pageSize));
   return apiRequest(`/admin/orphans?${qs.toString()}`);
+}
+
+export type OrphanListCount = { name: string | null; total: number; sponsored: number };
+
+/** Old portal lists (List 1, List 2 …) with child counts. name null = children with no list. */
+export function listOrphanLists(kind: 'orphan' | 'student'): Promise<{ lists: OrphanListCount[] }> {
+  return apiRequest(`/admin/orphan-lists?kind=${kind}`);
 }
 
 export function createAdminOrphan(

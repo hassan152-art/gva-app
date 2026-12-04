@@ -19,6 +19,7 @@ import { designPreview, navigateTab } from '../chrome';
 import { colors, radii } from '../../theme/tokens';
 import { familyFor } from '../../theme/fonts';
 import { MONTHS, STATUS_TONE } from '../../lib/donorApp';
+import { mediaUri } from '../../lib/orphanMedia';
 
 export const font = {
   regular: { fontFamily: familyFor('400') },
@@ -162,8 +163,11 @@ function initials(name) {
 }
 
 /** Child photo with an initials fallback. */
-export function ChildPhoto({ uri, name, size = 56, radius = 16, width, height }) {
-  const [broken, setBroken] = useState(false);
+export function ChildPhoto({ uri: rawUri, name, size = 56, radius = 16, width, height }) {
+  const uri = mediaUri(rawUri);
+  // Remember which URL failed, so a new photo URL gets a fresh chance to load.
+  const [brokenUri, setBrokenUri] = useState(null);
+  const broken = Boolean(uri) && brokenUri === uri;
   const w = width || size;
   const h = height || size;
   if (uri && !broken) {
@@ -173,7 +177,7 @@ export function ChildPhoto({ uri, name, size = 56, radius = 16, width, height })
         style={{ width: w, height: h, borderRadius: radius, backgroundColor: colors.tint }}
         contentFit="cover"
         transition={150}
-        onError={() => setBroken(true)}
+        onError={() => setBrokenUri(uri)}
         accessibilityLabel={name}
       />
     );
@@ -224,7 +228,14 @@ export function Stat({ label, value, tone = 'ink', icon, style, onPress }) {
           <Icon name={icon} size={16} color={t.icon} strokeWidth={2} />
         </View>
       ) : null}
-      <Text variant="h3" color={t.fg} style={font.bold} numberOfLines={1} adjustsFontSizeToFit>
+      <Text
+        variant="h3"
+        color={t.fg}
+        // Long values (money) get a smaller size so they never end in "…" (web ignores adjustsFontSizeToFit).
+        style={[font.bold, String(value).length > 7 ? { fontSize: 16, lineHeight: 22 } : null]}
+        numberOfLines={1}
+        adjustsFontSizeToFit
+      >
         {value}
       </Text>
       <Text variant="tiny" color={colors.muted} style={{ marginTop: 2 }} numberOfLines={1}>

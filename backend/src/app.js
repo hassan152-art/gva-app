@@ -33,6 +33,8 @@ try {
     mkdirSync(uploadRoot, { recursive: true });
   }
   app.use('/uploads', express.static(uploadRoot, { maxAge: '1h' }));
+  // Same files under /api/uploads, for clients whose base URL ends in /api.
+  app.use('/api/uploads', express.static(uploadRoot, { maxAge: '1h' }));
 } catch (e) {
   // In serverless / read-only filesystem environments, ignore
 }

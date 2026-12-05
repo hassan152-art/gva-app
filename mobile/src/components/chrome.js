@@ -128,12 +128,13 @@ export function navigateTab(router, key) {
 
 /**
  * Instagram-style bar: a slim white floating pill, dark icons only, the
- * active tab in a light grey capsule with a filled icon, and the profile tab
- * as a round avatar (dark ring when active).
+ * active tab in a black capsule with a white filled icon, and the profile tab
+ * as a round avatar (white ring when active).
  */
 const BAR = {
   pill: '#FFFFFF',
-  active: '#EEF1F0',
+  active: '#111418', // black capsule behind the active tab
+  activeIcon: '#FFFFFF', // white icon on it
   icon: '#111418',
   border: '#E6EAE8',
   height: 58,
@@ -150,8 +151,8 @@ function TabIcon({ name, on }) {
   if (!on) return <Icon name={name} size={size} color={BAR.icon} strokeWidth={2} />;
   const sw = 2 / (size / 24);
   const P = PATHS[name] || [];
-  const solid = (d, k) => <Path key={k} d={d} fill={BAR.icon} stroke={BAR.icon} strokeWidth={sw} strokeLinejoin="round" strokeLinecap="round" />;
-  const line = (d, k) => <Path key={k} d={d} fill="none" stroke={BAR.icon} strokeWidth={sw * 1.15} strokeLinejoin="round" strokeLinecap="round" />;
+  const solid = (d, k) => <Path key={k} d={d} fill={BAR.activeIcon} stroke={BAR.activeIcon} strokeWidth={sw} strokeLinejoin="round" strokeLinecap="round" />;
+  const line = (d, k) => <Path key={k} d={d} fill="none" stroke={BAR.activeIcon} strokeWidth={sw * 1.15} strokeLinejoin="round" strokeLinecap="round" />;
   const cut = (d, k) => <Path key={k} d={d} fill="none" stroke={BAR.active} strokeWidth={sw * 1.1} strokeLinejoin="round" strokeLinecap="round" />;
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24">
@@ -171,7 +172,7 @@ function AvatarTab({ on }) {
   const initial = (user?.fullName || user?.name || '').trim().charAt(0).toUpperCase();
   if (!initial) return <TabIcon name="user" on={on} />;
   return (
-    <View style={{ width: 30, height: 30, borderRadius: 15, borderWidth: on ? 2 : 0, borderColor: BAR.icon, alignItems: 'center', justifyContent: 'center' }}>
+    <View style={{ width: 30, height: 30, borderRadius: 15, borderWidth: on ? 2 : 0, borderColor: BAR.activeIcon, alignItems: 'center', justifyContent: 'center' }}>
       <View style={{ width: on ? 23 : 27, height: on ? 23 : 27, borderRadius: 14, backgroundColor: colors.green, alignItems: 'center', justifyContent: 'center' }}>
         <RNText style={{ color: '#fff', fontSize: on ? 11 : 12, fontFamily: familyFor('700'), fontWeight: '700' }}>{initial}</RNText>
       </View>

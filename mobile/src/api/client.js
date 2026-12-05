@@ -67,6 +67,33 @@ export function configureApi({ getToken, unauthorized }) {
   if (unauthorized) onUnauthorized = unauthorized;
 }
 
+/**
+ * File uploads on phones go through React Native's XMLHttpRequest.
+ * Expo SDK 58 replaces the global fetch with expo/fetch, which cannot send
+ * React Native's FormData file parts ({ uri, name, type }) and throws before
+ * the request leaves the phone. XHR still streams those files natively.
+ */
+function sendForm(url, { method, headers, body, signal }) {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open(method, url);
+    xhr.timeout = 120000;
+    Object.entries(headers).forEach(([k, v]) => xhr.setRequestHeader(k, v));
+    xhr.onload = () => {
+      const text = xhr.responseText || '';
+      resolve({ status: xhr.status, ok: xhr.status >= 200 && xhr.status < 300, text: async () => text });
+    };
+    xhr.onerror = () => reject(new TypeError('Network request failed'));
+    xhr.ontimeout = () => reject(new TypeError('Network request timed out'));
+    xhr.onabort = () => reject(Object.assign(new Error('Aborted'), { name: 'AbortError' }));
+    if (signal) {
+      if (signal.aborted) return xhr.abort();
+      signal.addEventListener('abort', () => xhr.abort());
+    }
+    xhr.send(body);
+  });
+}
+
 async function request(path, { method = 'GET', body, signal, formData } = {}) {
   const headers = { Accept: 'application/json' };
   const token = tokenProvider();
@@ -82,9 +109,14 @@ async function request(path, { method = 'GET', body, signal, formData } = {}) {
 
   let res;
   try {
-    res = await fetch(`${API_BASE}${path}`, { method, headers, body: payload, signal });
+    const url = `${API_BASE}${path}`;
+    res =
+      formData && Platform.OS !== 'web'
+        ? await sendForm(url, { method, headers, body: payload, signal })
+        : await fetch(url, { method, headers, body: payload, signal });
   } catch (err) {
     if (err?.name === 'AbortError') throw err;
+    console.warn('[api] request failed', method, path, err?.message);
     throw new ApiError(
       formData
         ? 'Upload failed. Check your internet, or try a smaller photo of the slip.'

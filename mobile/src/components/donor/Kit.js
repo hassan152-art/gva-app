@@ -152,16 +152,6 @@ export function StatusPill({ status, label, size = 'sm' }) {
   );
 }
 
-function initials(name) {
-  return String(name || '?')
-    .trim()
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((w) => w[0])
-    .join('')
-    .toUpperCase();
-}
-
 /** Child photo with an initials fallback. */
 export function ChildPhoto({ uri: rawUri, name, size = 56, radius = 16, width, height }) {
   const uri = mediaUri(rawUri);
@@ -182,14 +172,22 @@ export function ChildPhoto({ uri: rawUri, name, size = 56, radius = 16, width, h
       />
     );
   }
+  // No photo yet: a soft placeholder with a person silhouette (big cards also
+  // say "Photo coming soon") instead of a solid green block.
+  const small = Math.min(w, h) < 90;
+  const iconSize = Math.round(Math.min(w, h) * (small ? 0.5 : 0.34));
   return (
     <LinearGradient
-      colors={[colors.greenLight, colors.greenDeep]}
-      style={{ width: w, height: h, borderRadius: radius, alignItems: 'center', justifyContent: 'center' }}
+      colors={[colors.tint, colors.tintBorder]}
+      style={{ width: w, height: h, borderRadius: radius, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}
+      accessibilityLabel={name}
     >
-      <Text variant="label" color={colors.white} style={[font.bold, { fontSize: Math.max(13, Math.min(w, h) / 3.2) }]}>
-        {initials(name)}
-      </Text>
+      <Icon name="user" size={iconSize} color={colors.green} strokeWidth={1.6} opacity={0.55} />
+      {small ? null : (
+        <Text variant="caption" color={colors.green} style={[font.semi, { marginTop: 6, opacity: 0.75 }]}>
+          Photo coming soon
+        </Text>
+      )}
     </LinearGradient>
   );
 }

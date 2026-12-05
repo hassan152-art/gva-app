@@ -1,6 +1,6 @@
 /**
- * The five bottom tabs. The bar is drawn once here, so it never moves or
- * redraws when you switch tabs, and every tab stays mounted (its data and
+ * The five bottom tabs. The bar is drawn once here and floats over the pages
+ * (Instagram style), so it never redraws when you switch tabs, and every tab stays mounted (its data and
  * scroll position are kept instead of loading again).
  */
 // Same component as 'expo-router/js-tabs' (this path keeps the lint resolver happy).
@@ -26,7 +26,6 @@ function Bar({ state, navigateToTab }) {
   const active = KEY_BY_ROUTE[state.routes[state.index]?.name] || 'home';
   return (
     <TabBar
-      inline
       active={active}
       bottomInset={designPreview ? 0 : insets.bottom}
       onNavigate={(key) => {

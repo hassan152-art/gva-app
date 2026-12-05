@@ -25,12 +25,13 @@ export function Screen({
   ...rest
 }) {
   const insets = useSafeAreaInsets();
-  // Inside the tabs navigator the bar sits below the page (not over it), so
-  // the page needs no room for it and must not draw a second bar.
+  // Inside the tabs navigator the bar floats over the page (drawn once by the
+  // tabs layout), so the page leaves room for it but must not draw a second bar.
   const inTabs = useInTabs();
   const ownBar = withTabBar && !inTabs;
   const topPad = designPreview ? 0 : insets.top;
-  const bottomPad = ownBar ? layout.navHeight + (designPreview ? 0 : insets.bottom) : inTabs ? 0 : insets.bottom;
+  const barRoom = layout.navHeight + (designPreview ? 0 : insets.bottom);
+  const bottomPad = ownBar || inTabs ? barRoom : insets.bottom;
 
   const body = (
     <View

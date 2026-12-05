@@ -6,7 +6,9 @@
  * EXPO_PUBLIC_DESIGN_PREVIEW is set — the visual-parity harness turns that on
  * so screenshots are comparable to the design exports.
  */
-import { Image, Pressable, Text as RNText, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { Animated, Easing, Image, Platform, Pressable, Text as RNText, View } from 'react-native';
+import * as Haptics from 'expo-haptics';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 import { colors, layout } from '../theme/tokens';
 import { familyFor } from '../theme/fonts';
@@ -177,19 +179,90 @@ function AvatarTab({ on }) {
   );
 }
 
-export function TabBar({ active = 'home', onNavigate, bottomInset = 0, inline = false }) {
+const NATIVE = Platform.OS !== 'web';
+const PAD = 8;
+/** Older screens still pass these keys. */
+const KEY_ALIAS = { sponsor: 'children', payments: 'donations' };
+
+/** One tab: shrinks while pressed, springs back, and pops when it becomes active. */
+function TabButton({ tab, on, onPress }) {
+  const [scale] = useState(() => new Animated.Value(1));
+  const mounted = useRef(false);
+  useEffect(() => {
+    if (!mounted.current) {
+      mounted.current = true;
+      return;
+    }
+    if (on) {
+      Animated.sequence([
+        Animated.timing(scale, { toValue: 1.16, duration: 120, easing: Easing.out(Easing.quad), useNativeDriver: NATIVE }),
+        Animated.spring(scale, { toValue: 1, friction: 4, tension: 160, useNativeDriver: NATIVE }),
+      ]).start();
+    }
+  }, [on, scale]);
+  return (
+    <Pressable
+      onPress={onPress}
+      onPressIn={() => Animated.timing(scale, { toValue: 0.84, duration: 90, useNativeDriver: NATIVE }).start()}
+      onPressOut={() => Animated.spring(scale, { toValue: 1, friction: 4, tension: 180, useNativeDriver: NATIVE }).start()}
+      accessibilityRole="tab"
+      accessibilityState={{ selected: on }}
+      accessibilityLabel={tab.label}
+      hitSlop={4}
+      style={{ flex: 1, height: '100%', alignItems: 'center', justifyContent: 'center' }}
+    >
+      <Animated.View style={{ transform: [{ scale }] }}>
+        {tab.key === 'profile' ? <AvatarTab on={on} /> : <TabIcon name={tab.icon} on={on} />}
+      </Animated.View>
+    </Pressable>
+  );
+}
+
+/**
+ * Floating bottom bar, Instagram (iPhone) style: it floats over the page, the
+ * grey capsule slides to the tapped tab with a spring, the icon pops, and the
+ * phone gives a light tap.
+ */
+export function TabBar({ active = 'home', onNavigate, bottomInset = 0 }) {
+  const current = KEY_ALIAS[active] || active;
+  const index = Math.max(0, TABS.findIndex((t) => t.key === current));
+  const [width, setWidth] = useState(0);
+  const [x] = useState(() => new Animated.Value(0));
+  const placed = useRef(false);
+  const slot = width ? (width - PAD * 2) / TABS.length : 0;
+  const capW = Math.min(BAR.capsuleW, slot);
+  const target = PAD + index * slot + (slot - capW) / 2;
+
+  useEffect(() => {
+    if (!width) return;
+    if (!placed.current) {
+      placed.current = true;
+      x.setValue(target);
+      return;
+    }
+    Animated.spring(x, { toValue: target, damping: 21, stiffness: 230, mass: 0.85, useNativeDriver: NATIVE }).start();
+  }, [target, width, x]);
+
+  const press = (key) => {
+    if (key !== current && NATIVE) Haptics.selectionAsync().catch(() => {});
+    onNavigate?.(key);
+  };
+
   return (
     <View
       pointerEvents="box-none"
       style={{
-        // inline: rendered once by the tabs layout, below the pages.
-        ...(inline ? { backgroundColor: colors.surface } : { position: 'absolute', left: 0, right: 0, bottom: 0 }),
+        position: 'absolute',
+        left: 0,
+        right: 0,
+        bottom: 0,
         height: layout.navHeight + bottomInset,
         paddingBottom: bottomInset + BAR.bottom,
         justifyContent: 'flex-end',
       }}
     >
       <View
+        onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
         style={{
           flexDirection: 'row',
           alignItems: 'center',
@@ -197,46 +270,36 @@ export function TabBar({ active = 'home', onNavigate, bottomInset = 0, inline = 
           width: '100%',
           maxWidth: layout.width - BAR.side * 2,
           alignSelf: 'center',
-          paddingHorizontal: 8,
+          paddingHorizontal: PAD,
           borderRadius: BAR.height / 2,
           backgroundColor: BAR.pill,
           borderWidth: 1,
           borderColor: BAR.border,
           shadowColor: '#0B2A1C',
-          shadowOpacity: 0.12,
-          shadowRadius: 16,
-          shadowOffset: { width: 0, height: 6 },
-          elevation: 12,
+          shadowOpacity: 0.14,
+          shadowRadius: 18,
+          shadowOffset: { width: 0, height: 8 },
+          elevation: 14,
         }}
       >
-        {TABS.map((tab) => {
-          const on = tab.key === active;
-          return (
-            <Pressable
-              key={tab.key}
-              onPress={() => onNavigate?.(tab.key)}
-              accessibilityRole="tab"
-              accessibilityState={{ selected: on }}
-              accessibilityLabel={tab.label}
-              hitSlop={4}
-              style={{ flex: 1, height: '100%', alignItems: 'center', justifyContent: 'center' }}
-            >
-              <View
-                style={{
-                  width: BAR.capsuleW,
-                  maxWidth: '100%',
-                  height: BAR.capsuleH,
-                  borderRadius: BAR.capsuleH / 2,
-                  backgroundColor: on ? BAR.active : 'transparent',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
-              >
-                {tab.key === 'profile' ? <AvatarTab on={on} /> : <TabIcon name={tab.icon} on={on} />}
-              </View>
-            </Pressable>
-          );
-        })}
+        {width ? (
+          <Animated.View
+            pointerEvents="none"
+            style={{
+              position: 'absolute',
+              left: 0,
+              top: (BAR.height - 2 - BAR.capsuleH) / 2,
+              width: capW,
+              height: BAR.capsuleH,
+              borderRadius: BAR.capsuleH / 2,
+              backgroundColor: BAR.active,
+              transform: [{ translateX: x }],
+            }}
+          />
+        ) : null}
+        {TABS.map((tab) => (
+          <TabButton key={tab.key} tab={tab} on={tab.key === current} onPress={() => press(tab.key)} />
+        ))}
       </View>
     </View>
   );

@@ -23,7 +23,7 @@ app.use(
     origin: env.corsOrigin === '*' ? true : env.corsOrigin.split(',').map((s) => s.trim()),
   })
 );
-app.use(express.json({ limit: '1mb' }));
+app.use(express.json({ limit: '6mb' })); // slips can arrive as base64 JSON from phones
 
 // Legacy local proofs (pre-Cloudious). New uploads store a Drive URL in proof_path.
 try {

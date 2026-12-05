@@ -7,6 +7,8 @@
  */
 import Constants from 'expo-constants';
 import { Platform } from 'react-native';
+import { File as FsFile, UploadType } from 'expo-file-system';
+import { EncodingType, readAsStringAsync } from 'expo-file-system/legacy';
 
 const DEFAULT_PORT = 4000;
 
@@ -83,7 +85,7 @@ function sendForm(url, { method, headers, body, signal }) {
       const text = xhr.responseText || '';
       resolve({ status: xhr.status, ok: xhr.status >= 200 && xhr.status < 300, text: async () => text });
     };
-    xhr.onerror = () => reject(new TypeError('Network request failed'));
+    xhr.onerror = () => reject(new TypeError(`Network request failed${xhr.responseText ? `: ${String(xhr.responseText).slice(0, 160)}` : ''}`));
     xhr.ontimeout = () => reject(new TypeError('Network request timed out'));
     xhr.onabort = () => reject(Object.assign(new Error('Aborted'), { name: 'AbortError' }));
     if (signal) {
@@ -92,6 +94,85 @@ function sendForm(url, { method, headers, body, signal }) {
     }
     xhr.send(body);
   });
+}
+
+/**
+ * Phone uploads: expo-file-system's native uploader sends the file as
+ * multipart/form-data without going through fetch or XHR. The other form
+ * fields go along as multipart parameters. If it fails, XHR is tried next;
+ * the reasons are kept so the error shown says what went wrong.
+ */
+/** Vercel refuses bodies over ~4.5 MB; base64 adds a third. */
+const MAX_JSON_FILE_CHARS = 4_000_000;
+
+async function uploadNative(url, { method, headers, formData, signal }) {
+  const params = {};
+  let filePart = null;
+  let fieldName = 'file';
+  for (const [name, value] of formData._parts || []) {
+    if (value && typeof value === 'object' && value.uri) {
+      filePart = value;
+      fieldName = name;
+    } else {
+      params[name] = String(value);
+    }
+  }
+  const reasons = [];
+  if (filePart) {
+    // 1) The file as base64 inside a plain JSON request — the same kind of
+    //    request as login, which works on every phone. The server accepts
+    //    <field>Base64 / <field>Name / <field>Type next to the other fields.
+    let b64 = null;
+    try {
+      b64 = await readAsStringAsync(filePart.uri, { encoding: EncodingType.Base64 });
+    } catch (e) {
+      reasons.push(`read: ${e?.message || e}`);
+    }
+    if (b64 && b64.length > MAX_JSON_FILE_CHARS) {
+      throw Object.assign(new Error('This file is too large. Please choose a smaller photo or PDF (under 3 MB).'), { code: 'TOO_BIG' });
+    }
+    if (b64) {
+      try {
+        return await fetch(url, {
+          method,
+          headers: { ...headers, 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            ...params,
+            [`${fieldName}Base64`]: b64,
+            [`${fieldName}Name`]: filePart.name || 'upload.jpg',
+            [`${fieldName}Type`]: filePart.type || 'image/jpeg',
+          }),
+          signal,
+        });
+      } catch (e) {
+        if (e?.name === 'AbortError') throw e;
+        reasons.push(`json: ${e?.message || e}`);
+      }
+    }
+    // 2) Expo's native multipart uploader.
+    try {
+      const result = await new FsFile(filePart.uri).upload(url, {
+        httpMethod: method,
+        uploadType: UploadType.MULTIPART,
+        fieldName,
+        mimeType: filePart.type || 'image/jpeg',
+        parameters: params,
+        headers,
+      });
+      const text = result.body || '';
+      return { status: result.status, ok: result.status >= 200 && result.status < 300, text: async () => text };
+    } catch (e) {
+      reasons.push(`native: ${e?.message || e}`);
+    }
+  }
+  try {
+    return await sendForm(url, { method, headers, body: formData, signal });
+  } catch (e) {
+    if (e?.name === 'AbortError') throw e;
+    reasons.push(`xhr: ${e?.message || e}`);
+    const err = new TypeError(reasons.join(' | '));
+    throw err;
+  }
 }
 
 async function request(path, { method = 'GET', body, signal, formData } = {}) {
@@ -112,14 +193,15 @@ async function request(path, { method = 'GET', body, signal, formData } = {}) {
     const url = `${API_BASE}${path}`;
     res =
       formData && Platform.OS !== 'web'
-        ? await sendForm(url, { method, headers, body: payload, signal })
+        ? await uploadNative(url, { method, headers, formData: payload, signal })
         : await fetch(url, { method, headers, body: payload, signal });
   } catch (err) {
     if (err?.name === 'AbortError') throw err;
+    if (err?.code === 'TOO_BIG') throw new ApiError(err.message, { code: 'TOO_BIG' });
     console.warn('[api] request failed', method, path, err?.message);
     throw new ApiError(
       formData
-        ? 'Upload failed. Check your internet, or try a smaller photo of the slip.'
+        ? `Upload failed. Check your internet, or try a smaller photo of the slip. (${String(err?.message || '').slice(0, 200)})`
         : 'Cannot reach the server. Check your internet connection and try again.',
       { code: 'NETWORK' }
     );

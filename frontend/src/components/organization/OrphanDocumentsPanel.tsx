@@ -8,6 +8,7 @@ import {
   type OrphanDocument,
 } from '@/lib/adminApi';
 import { cn } from '@/lib/utils';
+import { Skeleton } from '@/components/ui/skeleton';
 
 const ACCEPT = '.png,.jpg,.jpeg,.webp,.pdf';
 const MAX_BYTES = 5 * 1024 * 1024;
@@ -249,7 +250,17 @@ export function OrphanDocumentsPanel({
       </div>
 
       {loading ? (
-        <p className="text-sm text-gva-muted">Loading documents…</p>
+        <div role="status" aria-busy="true" aria-label="Loading documents" className="space-y-2">
+          {[0, 1, 2].map((i) => (
+            <div key={i} className="flex items-center gap-3 rounded-xl border border-gva-hairline p-3">
+              <Skeleton className="h-10 w-10 rounded-lg" />
+              <div className="flex-1 space-y-2">
+                <Skeleton className="h-4 w-1/2" />
+                <Skeleton className="h-3 w-1/4" />
+              </div>
+            </div>
+          ))}
+        </div>
       ) : documents.length === 0 ? (
         <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed border-gva-hairline py-12 text-center text-sm text-gva-muted">
           <FileText className="h-10 w-10 text-gva-muted-2" strokeWidth={1.25} />

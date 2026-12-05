@@ -22,6 +22,7 @@ import { Pager } from '@/components/ui/pager';
 import type { OrphanProfile } from '@/lib/api';
 import { downloadCsv } from '@/lib/kafalatApi';
 import { cn } from '@/lib/utils';
+import { Skeleton } from '@/components/ui/skeleton';
 
 type RecordsPageProps = {
   kind: 'orphan' | 'student';
@@ -482,7 +483,18 @@ export function RecordsPage({ kind, title }: RecordsPageProps) {
 
   const mobileCards =
     loading && rows.length === 0 ? (
-      <p className="text-center text-sm text-gva-muted">Loading…</p>
+      <div role="status" aria-busy="true" aria-label="Loading" className="space-y-3">
+        {[0, 1, 2, 3].map((i) => (
+          <div key={i} className="flex gap-3 rounded-xl border border-gva-hairline bg-gva-surface p-3">
+            <Skeleton className="h-14 w-14 shrink-0 rounded-lg" />
+            <div className="flex-1 space-y-2">
+              <Skeleton className="h-3 w-1/3" />
+              <Skeleton className="h-4 w-3/4" />
+              <Skeleton className="h-3 w-1/2" />
+            </div>
+          </div>
+        ))}
+      </div>
     ) : rows.length === 0 ? (
       <p className="rounded-xl border border-gva-hairline bg-gva-surface py-10 text-center text-sm text-gva-muted">
         No {noun} found

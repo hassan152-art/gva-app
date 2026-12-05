@@ -7,7 +7,7 @@
  *   date fields 170x44 at y=392, list starts y=468 with 80-tall rows, stride 88
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { colors } from '../../theme/tokens';
 import { T } from '../../components/Abs';
@@ -16,6 +16,7 @@ import { HomeIndicator, StatusBarMock, TabBar , navigateTab } from '../../compon
 import { CalendarGlyph, PaymentsHeader } from '../../components/paymentsParts';
 import { api } from '../../api/client';
 import { formatAmount } from '../../lib/format';
+import { Loading } from '../../components/donor/Kit';
 
 /**
  * The design shows "12 records", "9 donations" and "PKR 150,000" together with
@@ -190,8 +191,8 @@ export default function HistoryScreen() {
             ))}
 
             {loading && payments.length === 0 ? (
-              <View style={{ position: 'absolute', left: 0, top: 480, width: 390, alignItems: 'center' }}>
-                <ActivityIndicator color={colors.green} />
+              <View style={{ position: 'absolute', left: 20, top: 470, width: 350 }}>
+                <Loading variant="rows" count={3} />
               </View>
             ) : null}
             {error ? <T t={error} x={20} y={470} w={350} h={13} fs={10} color={colors.heart} align="center" /> : null}

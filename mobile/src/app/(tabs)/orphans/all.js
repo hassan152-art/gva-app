@@ -154,7 +154,7 @@ export default function ChildrenScreen() {
         ))}
       </View>
 
-      {loading ? <Loading /> : null}
+      {loading ? <Loading variant="grid" count={items.length ? 2 : 6} cardWidth={cardW} /> : null}
       {!loading && items.length < total ? (
         <Button label={`Load more (${total - items.length} more)`} kind="secondary" onPress={() => load(page + 1, false)} style={{ marginTop: 4 }} />
       ) : null}

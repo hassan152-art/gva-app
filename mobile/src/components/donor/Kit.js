@@ -5,8 +5,8 @@
  * Weights: always use the `font.*` styles below (Inter has one file per
  * weight) — `fontWeight` alone falls back to the system font on Android.
  */
-import { useCallback, useState } from 'react';
-import { ActivityIndicator, Platform, Pressable, View } from 'react-native';
+import { useCallback, useEffect, useState } from 'react';
+import { Animated, Platform, Pressable, View } from 'react-native';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useFocusEffect, useRouter } from 'expo-router';
@@ -276,11 +276,167 @@ export function Empty({ icon = 'heart', title, text, action }) {
   );
 }
 
-export function Loading() {
+/* ------------------------------------------------------- skeleton loading */
+
+const BONE = '#E7ECEA';
+
+/** Grey placeholder shapes fade in and out together while a page loads. */
+function Pulse({ children, style }) {
+  const [v] = useState(() => new Animated.Value(0.5));
+  useEffect(() => {
+    const native = Platform.OS !== 'web';
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(v, { toValue: 1, duration: 700, useNativeDriver: native }),
+        Animated.timing(v, { toValue: 0.5, duration: 700, useNativeDriver: native }),
+      ]),
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [v]);
   return (
-    <View style={{ paddingVertical: 48, alignItems: 'center' }}>
-      <ActivityIndicator color={colors.green} />
+    <Animated.View accessibilityRole="progressbar" accessibilityLabel="Loading" style={[{ opacity: v }, style]}>
+      {children}
+    </Animated.View>
+  );
+}
+
+/** One placeholder block. */
+export function Bone({ w = '100%', h = 12, r = 6, style }) {
+  return <View style={[{ width: w, height: h, borderRadius: r, backgroundColor: BONE }, style]} />;
+}
+
+const SkelCard = ({ children, style }) => (
+  <View style={[{ backgroundColor: colors.surface, borderRadius: 20, padding: 14, marginTop: 12 }, shadow.card, style]}>{children}</View>
+);
+
+const SkelRow = ({ avatar = 44 }) => (
+  <SkelCard style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+    <Bone w={avatar} h={avatar} r={13} />
+    <View style={{ flex: 1, gap: 8 }}>
+      <Bone w="35%" h={10} />
+      <Bone w="70%" h={13} />
     </View>
+    <Bone w={54} h={22} r={11} />
+  </SkelCard>
+);
+
+/**
+ * Skeleton loading in the shape of the page that is loading:
+ * rows (lists), grid (children cards), detail (child page), stats (numbers +
+ * rows), request (request cards), chat (complaint thread), child (one child
+ * row), account (bank card).
+ */
+export function Loading({ variant = 'rows', count = 3, cardWidth }) {
+  const n = Array.from({ length: count });
+  if (variant === 'grid') {
+    const w = cardWidth || 160;
+    return (
+      <Pulse style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' }}>
+        {n.map((_, i) => (
+          <View key={i} style={[{ width: w, marginBottom: 14, borderRadius: 20, backgroundColor: colors.surface, overflow: 'hidden' }, shadow.card]}>
+            <Bone w={w} h={w + 14} r={0} />
+            <View style={{ padding: 10, gap: 7 }}>
+              <Bone w="40%" h={9} />
+              <Bone w="85%" h={12} />
+              <Bone w="30%" h={9} />
+              <Bone h={30} r={10} style={{ marginTop: 3 }} />
+            </View>
+          </View>
+        ))}
+      </Pulse>
+    );
+  }
+  if (variant === 'detail') {
+    return (
+      <Pulse>
+        <Bone h={300} r={24} style={{ marginTop: 8 }} />
+        <Bone w="30%" h={11} style={{ marginTop: 18 }} />
+        <Bone w="75%" h={20} style={{ marginTop: 10 }} />
+        <View style={{ flexDirection: 'row', gap: 10, marginTop: 16 }}>
+          {[0, 1, 2].map((i) => (
+            <Bone key={i} h={64} r={16} style={{ flex: 1 }} />
+          ))}
+        </View>
+        <SkelCard style={{ gap: 10 }}>
+          <Bone w="45%" h={12} />
+          <Bone h={10} />
+          <Bone w="90%" h={10} />
+          <Bone w="60%" h={10} />
+        </SkelCard>
+        <Bone h={52} r={26} style={{ marginTop: 18 }} />
+      </Pulse>
+    );
+  }
+  if (variant === 'stats') {
+    return (
+      <Pulse>
+        <View style={{ flexDirection: 'row', gap: 10, marginTop: 8 }}>
+          {[0, 1, 2].map((i) => (
+            <Bone key={i} h={76} r={18} style={{ flex: 1 }} />
+          ))}
+        </View>
+        {n.map((_, i) => (
+          <SkelRow key={i} />
+        ))}
+      </Pulse>
+    );
+  }
+  if (variant === 'request') {
+    return (
+      <Pulse>
+        {n.map((_, i) => (
+          <SkelCard key={i} style={{ gap: 12 }}>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+              <Bone w="40%" h={11} />
+              <Bone w={64} h={20} r={10} />
+            </View>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+              <Bone w={44} h={44} r={13} />
+              <View style={{ flex: 1, gap: 7 }}>
+                <Bone w="30%" h={9} />
+                <Bone w="65%" h={12} />
+              </View>
+            </View>
+            <Bone h={40} r={12} />
+          </SkelCard>
+        ))}
+      </Pulse>
+    );
+  }
+  if (variant === 'chat') {
+    return (
+      <Pulse>
+        <SkelCard style={{ gap: 8 }}>
+          <Bone w="55%" h={14} />
+          <Bone w="35%" h={10} />
+        </SkelCard>
+        {[0.78, 0.6, 0.7].map((w, i) => (
+          <Bone key={i} w={`${w * 100}%`} h={62} r={18} style={{ marginTop: 12, alignSelf: i % 2 ? 'flex-end' : 'flex-start' }} />
+        ))}
+      </Pulse>
+    );
+  }
+  if (variant === 'child') {
+    return (
+      <Pulse>
+        <SkelRow avatar={56} />
+      </Pulse>
+    );
+  }
+  if (variant === 'account') {
+    return (
+      <Pulse>
+        <Bone h={190} r={22} style={{ marginTop: 4 }} />
+      </Pulse>
+    );
+  }
+  return (
+    <Pulse>
+      {n.map((_, i) => (
+        <SkelRow key={i} />
+      ))}
+    </Pulse>
   );
 }
 

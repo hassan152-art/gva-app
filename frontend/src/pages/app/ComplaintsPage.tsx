@@ -31,6 +31,7 @@ import { fmtDate, fmtTime } from '@/lib/kafalatApi';
 import { cn } from '@/lib/utils';
 import { slipViewUrl } from '@/lib/whatsapp';
 import { EmptyState, LoadingBlock, Notice, btn, btnDark, btnSm, field, textarea } from './appUi';
+import { Skeleton } from '@/components/ui/skeleton';
 
 type Filter = 'pending' | 'resolved' | null;
 
@@ -348,7 +349,10 @@ function TicketPanel({ id, onClose, onChanged }: { id: string; onClose: () => vo
               </div>
             </>
           ) : (
-            <p className="text-sm text-gva-muted">Loading…</p>
+            <div className="space-y-2" aria-hidden>
+              <Skeleton className="h-5 w-56 max-w-full" />
+              <Skeleton className="h-3 w-40" />
+            </div>
           )}
         </div>
         <button
@@ -396,8 +400,10 @@ function TicketPanel({ id, onClose, onChanged }: { id: string; onClose: () => vo
       {/* Thread */}
       <div className="max-h-[55vh] min-h-[12rem] space-y-3 overflow-y-auto bg-gva-canvas p-4">
         {!ticket && !error ? (
-          <div className="flex h-40 items-center justify-center text-gva-muted">
-            <Loader2 className="h-5 w-5 animate-spin" />
+          <div role="status" aria-busy="true" aria-label="Loading conversation" className="space-y-3">
+            <Skeleton className="h-16 w-3/4 rounded-2xl" />
+            <Skeleton className="ml-auto h-12 w-2/3 rounded-2xl" />
+            <Skeleton className="h-14 w-1/2 rounded-2xl" />
           </div>
         ) : null}
         {ticket?.thread.map((m) => {

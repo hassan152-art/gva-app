@@ -15,10 +15,12 @@ import { Icon } from '../../components/Icon';
 import { Button } from '../../components/ui';
 import {
   BandCard,
+  Bone,
   Box,
   ChildPhoto,
   ErrorNote,
   LinkText,
+  Loading,
   MonthTracker,
   Page,
   SectionLabel,
@@ -132,15 +134,19 @@ function Action({ icon, label, hint, onPress, badge, tone = 'green' }) {
   );
 }
 
-function BandStat({ label, value, color = colors.ink, last }) {
+function BandStat({ label, value, color = colors.ink, last, loading }) {
   return (
     <View style={{ flex: 1, paddingHorizontal: 6, borderRightWidth: last ? 0 : 1, borderRightColor: colors.hairline2 }}>
       <Text variant="tiny" color={colors.muted} numberOfLines={1}>
         {label}
       </Text>
-      <Text variant="bodyStrong" color={color} style={[font.bold, { marginTop: 3 }]} numberOfLines={1} adjustsFontSizeToFit>
-        {value}
-      </Text>
+      {loading ? (
+        <Bone w="70%" h={16} style={{ marginTop: 5 }} />
+      ) : (
+        <Text variant="bodyStrong" color={color} style={[font.bold, { marginTop: 3 }]} numberOfLines={1} adjustsFontSizeToFit>
+          {value}
+        </Text>
+      )}
     </View>
   );
 }
@@ -149,7 +155,7 @@ export default function HomeScreen() {
   const router = useRouter();
   const { signedIn, user } = useAuth();
   const [me, setMe] = useCachedState(`home:me:${user?.id || 'guest'}`);
-  const [waiting, setWaiting] = useCachedState('home:waiting', []);
+  const [waiting, setWaiting] = useCachedState('home:waiting', null);
   const [error, setError] = useState(null);
   const [refreshing, setRefreshing] = useState(false);
 
@@ -249,7 +255,7 @@ export default function HomeScreen() {
             </View>
           ))}
         </Box>
-        <Waiting items={waiting} onOpen={open} onAll={() => router.push('/orphans/all')} />
+        {waiting === null && !error ? <Loading variant="rows" count={2} /> : <Waiting items={waiting} onOpen={open} onAll={() => router.push('/orphans/all')} />}
       </Page>
     );
   }
@@ -264,9 +270,9 @@ export default function HomeScreen() {
       refreshControl={refresh}
       bandExtra={
         <BandCard style={{ flexDirection: 'row', marginBottom: -46 }}>
-          <BandStat label="Children" value={String(me?.children?.length ?? 0)} />
-          <BandStat label="Total given" value={pkr(t?.paidPkr || 0)} color={colors.greenText} />
-          <BandStat label="Balance due" value={pkr(t?.balancePkr || 0)} color={t?.balancePkr ? '#B42318' : colors.ink} last />
+          <BandStat label="Children" value={String(me?.children?.length ?? 0)} loading={!me && !error} />
+          <BandStat label="Total given" value={pkr(t?.paidPkr || 0)} color={colors.greenText} loading={!me && !error} />
+          <BandStat label="Balance due" value={pkr(t?.balancePkr || 0)} color={t?.balancePkr ? '#B42318' : colors.ink} last loading={!me && !error} />
         </BandCard>
       }
     >
@@ -297,6 +303,7 @@ export default function HomeScreen() {
       <SectionLabel icon="users" right={me?.children?.length ? <LinkText onPress={() => router.push('/donations')}>Donations</LinkText> : null}>
         My children
       </SectionLabel>
+      {!me && !error ? <Loading variant="child" /> : null}
       {me && !me.children.length ? (
         <Box style={{ backgroundColor: colors.tint2, borderColor: colors.tintBorder }}>
           <Text variant="bodyStrong" style={font.bold}>
@@ -343,7 +350,7 @@ export default function HomeScreen() {
         <Action icon="help" label="Complaints" hint="Talk to our team" tone="blue" badge={me?.tickets?.pending || 0} onPress={() => router.push('/tickets')} />
       </View>
 
-      <Waiting items={waiting} onOpen={open} onAll={() => router.push('/orphans/all')} />
+      {waiting === null && !error ? <Loading variant="rows" count={2} /> : <Waiting items={waiting} onOpen={open} onAll={() => router.push('/orphans/all')} />}
     </Page>
   );
 }

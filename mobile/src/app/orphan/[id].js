@@ -67,7 +67,7 @@ export default function OrphanDetail() {
   return (
     <Page title="Child details" subtitle={c ? [c.code, c.listName].filter(Boolean).join(' · ') : undefined} back tab="children">
       <ErrorNote message={error} />
-      {!c && !error ? <Loading /> : null}
+      {!c && !error ? <Loading variant="detail" /> : null}
       {c ? (
         <>
           <View style={[{ marginTop: 8, borderRadius: 26, overflow: 'hidden', backgroundColor: colors.surface }, shadow.card]}>

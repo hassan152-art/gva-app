@@ -10,7 +10,7 @@
  * from the official site.
  */
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Image, Modal, Pressable, RefreshControl, ScrollView, View } from 'react-native';
+import { Image, Modal, Pressable, RefreshControl, ScrollView, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { colors, radii } from '../theme/tokens';
 import { T } from '../components/Abs';
@@ -20,6 +20,7 @@ import { Carousel } from '../components/Carousel';
 import { HomeIndicator, StatusBarMock, TabBar, navigateTab } from '../components/chrome';
 import { api } from '../api/client';
 import { orphanPosterUri } from '../lib/orphanMedia';
+import { Loading } from '../components/donor/Kit';
 
 export default function SponsorScreen() {
   const router = useRouter();
@@ -98,9 +99,7 @@ export default function SponsorScreen() {
           {/* the list: one card per child */}
           <View style={{ paddingHorizontal: 20, marginTop: 20 }}>
             {loading && orphans.length === 0 ? (
-              <View style={{ paddingVertical: 40, alignItems: 'center' }}>
-                <ActivityIndicator color={colors.green} />
-              </View>
+              <Loading variant="rows" count={4} />
             ) : null}
 
             {error ? (

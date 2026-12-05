@@ -8,10 +8,10 @@
  */
 import { Image, Pressable, Text as RNText, View } from 'react-native';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
-import { colors, layout, radii } from '../theme/tokens';
+import { colors, layout } from '../theme/tokens';
 import { familyFor } from '../theme/fonts';
-import { Text } from './Text';
-import { Icon, LogoMark } from './Icon';
+import { Icon, LogoMark, PATHS } from './Icon';
+import { useAuth } from '../hooks/useAuth';
 
 export const designPreview = process.env.EXPO_PUBLIC_DESIGN_PREVIEW === '1';
 
@@ -95,7 +95,7 @@ export function HomeIndicator() {
  */
 const TABS = [
   { key: 'home', label: 'Home', icon: 'home' },
-  { key: 'children', label: 'Children', icon: 'heart' },
+  { key: 'children', label: 'Children', icon: 'users' },
   { key: 'donations', label: 'Donations', icon: 'receipt' },
   { key: 'help', label: 'Help', icon: 'help' },
   { key: 'profile', label: 'Profile', icon: 'user' },
@@ -124,21 +124,91 @@ export function navigateTab(router, key) {
   if (route && router) router.navigate(route);
 }
 
+/**
+ * Instagram-style bar: a slim white floating pill, dark icons only, the
+ * active tab in a light grey capsule with a filled icon, and the profile tab
+ * as a round avatar (dark ring when active).
+ */
+const BAR = {
+  pill: '#FFFFFF',
+  active: '#EEF1F0',
+  icon: '#111418',
+  border: '#E6EAE8',
+  height: 58,
+  capsuleW: 66,
+  capsuleH: 42,
+  side: 14,
+  bottom: 10,
+  iconSize: 24,
+};
+
+/** Outline icon when idle; solid (Instagram-style) when active. */
+function TabIcon({ name, on }) {
+  const size = BAR.iconSize;
+  if (!on) return <Icon name={name} size={size} color={BAR.icon} strokeWidth={2} />;
+  const sw = 2 / (size / 24);
+  const P = PATHS[name] || [];
+  const solid = (d, k) => <Path key={k} d={d} fill={BAR.icon} stroke={BAR.icon} strokeWidth={sw} strokeLinejoin="round" strokeLinecap="round" />;
+  const line = (d, k) => <Path key={k} d={d} fill="none" stroke={BAR.icon} strokeWidth={sw * 1.15} strokeLinejoin="round" strokeLinecap="round" />;
+  const cut = (d, k) => <Path key={k} d={d} fill="none" stroke={BAR.active} strokeWidth={sw * 1.1} strokeLinejoin="round" strokeLinecap="round" />;
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      {name === 'receipt' || name === 'help'
+        ? [solid(P[0], 0), ...P.slice(1).map((d, i) => cut(d, i + 1))]
+        : name === 'users'
+          ? // front child solid, the one behind as a bold outline
+            [solid(P[0], 0), solid(P[1], 1), ...P.slice(2).map((d, i) => line(d, i + 2))]
+          : P.map((d, i) => solid(d, i))}
+    </Svg>
+  );
+}
+
+/** Profile tab: round avatar with the donor's initial (person icon for guests). */
+function AvatarTab({ on }) {
+  const { user } = useAuth();
+  const initial = (user?.fullName || user?.name || '').trim().charAt(0).toUpperCase();
+  if (!initial) return <TabIcon name="user" on={on} />;
+  return (
+    <View style={{ width: 30, height: 30, borderRadius: 15, borderWidth: on ? 2 : 0, borderColor: BAR.icon, alignItems: 'center', justifyContent: 'center' }}>
+      <View style={{ width: on ? 23 : 27, height: on ? 23 : 27, borderRadius: 14, backgroundColor: colors.green, alignItems: 'center', justifyContent: 'center' }}>
+        <RNText style={{ color: '#fff', fontSize: on ? 11 : 12, fontFamily: familyFor('700'), fontWeight: '700' }}>{initial}</RNText>
+      </View>
+    </View>
+  );
+}
+
 export function TabBar({ active = 'home', onNavigate, bottomInset = 0, inline = false }) {
   return (
     <View
+      pointerEvents="box-none"
       style={{
         // inline: rendered once by the tabs layout, below the pages.
-        ...(inline ? {} : { position: 'absolute', left: 0, right: 0, bottom: 0 }),
+        ...(inline ? { backgroundColor: colors.surface } : { position: 'absolute', left: 0, right: 0, bottom: 0 }),
         height: layout.navHeight + bottomInset,
-        backgroundColor: colors.surface,
-        borderTopWidth: 1,
-        borderTopColor: colors.hairline2,
-        paddingBottom: bottomInset,
+        paddingBottom: bottomInset + BAR.bottom,
+        justifyContent: 'flex-end',
       }}
     >
-      {/* Five equal slots that fit any phone width (capped at the design width). */}
-      <View style={{ flexDirection: 'row', height: layout.navHeight, width: '100%', maxWidth: layout.width, alignSelf: 'center' }}>
+      <View
+        style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          height: BAR.height,
+          width: '100%',
+          maxWidth: layout.width - BAR.side * 2,
+          alignSelf: 'center',
+          paddingHorizontal: 8,
+          borderRadius: BAR.height / 2,
+          backgroundColor: BAR.pill,
+          borderWidth: 1,
+          borderColor: BAR.border,
+          shadowColor: '#0B2A1C',
+          shadowOpacity: 0.12,
+          shadowRadius: 16,
+          shadowOffset: { width: 0, height: 6 },
+          elevation: 12,
+        }}
+      >
         {TABS.map((tab) => {
           const on = tab.key === active;
           return (
@@ -148,32 +218,22 @@ export function TabBar({ active = 'home', onNavigate, bottomInset = 0, inline = 
               accessibilityRole="tab"
               accessibilityState={{ selected: on }}
               accessibilityLabel={tab.label}
-              style={{ flex: 1, alignItems: 'center', paddingTop: 8 }}
+              hitSlop={4}
+              style={{ flex: 1, height: '100%', alignItems: 'center', justifyContent: 'center' }}
             >
               <View
                 style={{
-                  width: 44,
-                  height: 28,
-                  borderRadius: radii.iconButton,
-                  backgroundColor: on ? colors.tint : 'transparent',
+                  width: BAR.capsuleW,
+                  maxWidth: '100%',
+                  height: BAR.capsuleH,
+                  borderRadius: BAR.capsuleH / 2,
+                  backgroundColor: on ? BAR.active : 'transparent',
                   alignItems: 'center',
                   justifyContent: 'center',
                 }}
               >
-                <Icon
-                  name={tab.icon}
-                  size={22}
-                  color={on ? colors.green : colors.navIdle}
-                  strokeWidth={1.75}
-                />
+                {tab.key === 'profile' ? <AvatarTab on={on} /> : <TabIcon name={tab.icon} on={on} />}
               </View>
-              <Text
-                variant="caption"
-                color={on ? colors.green : colors.navIdleLabel}
-                style={{ fontSize: 10.5, marginTop: 4 }}
-              >
-                {tab.label}
-              </Text>
             </Pressable>
           );
         })}

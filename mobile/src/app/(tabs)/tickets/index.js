@@ -109,7 +109,7 @@ export default function TicketsScreen() {
       </Pressable>
 
       <ErrorNote message={error} />
-      {!data && !error ? <Loading /> : null}
+      {!data && !error ? <Loading variant="rows" count={4} /> : null}
       {data && data.tickets.length === 0 ? (
         <Empty
           icon="ticket"

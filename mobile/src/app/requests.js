@@ -67,7 +67,7 @@ export default function RequestsScreen() {
   return (
     <Page title="My requests" subtitle="Sponsorships and payments sent for approval" back tab="donations">
       <ErrorNote message={error} />
-      {!list && !error ? <Loading /> : null}
+      {!list && !error ? <Loading variant="request" count={2} /> : null}
       {list && list.length ? (
         <View style={{ flexDirection: 'row', gap: 10, marginTop: 8 }}>
           <Stat icon="clock" label="Waiting" value={String(count('pending'))} tone="orange" />

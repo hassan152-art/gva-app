@@ -1,9 +1,10 @@
-import { Loader2, Printer } from 'lucide-react';
+import { Printer } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { SponsorStatement } from '@/components/donation/SponsorStatement';
 import { fetchPublicStatement, type PublicStatement } from '@/lib/donationApi';
 import { fmtDate, pkr } from '@/lib/kafalatApi';
+import { Skeleton } from '@/components/ui/skeleton';
 
 /**
  * Public sponsor invoice — the link sent on WhatsApp. No login; read-only.
@@ -31,8 +32,22 @@ export function InvoiceStatementPage() {
   }
   if (!data) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-slate-50">
-        <Loader2 className="h-6 w-6 animate-spin text-slate-400" />
+      <div role="status" aria-busy="true" aria-label="Loading statement" className="min-h-screen bg-slate-50 px-4 py-8">
+        <div className="mx-auto max-w-3xl space-y-4 rounded-2xl bg-white p-6 shadow-sm">
+          <div className="flex items-center justify-between">
+            <Skeleton className="h-10 w-40" />
+            <Skeleton className="h-9 w-24 rounded-lg" />
+          </div>
+          <Skeleton className="h-5 w-1/2" />
+          <div className="grid grid-cols-3 gap-3">
+            {[0, 1, 2].map((i) => (
+              <Skeleton key={i} className="h-16 rounded-xl" />
+            ))}
+          </div>
+          {[0, 1, 2, 3, 4].map((i) => (
+            <Skeleton key={i} className="h-9 w-full" />
+          ))}
+        </div>
       </div>
     );
   }

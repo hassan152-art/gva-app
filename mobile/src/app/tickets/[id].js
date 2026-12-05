@@ -63,7 +63,7 @@ export default function TicketScreen() {
       tab="help"
     >
       <ErrorNote message={error} />
-      {!t && !error ? <Loading /> : null}
+      {!t && !error ? <Loading variant="chat" /> : null}
       {t ? (
         <>
           <View

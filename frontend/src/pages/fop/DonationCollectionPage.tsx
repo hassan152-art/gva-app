@@ -41,6 +41,7 @@ import { cn } from '@/lib/utils';
 import { toWhatsApp, slipViewUrl } from '@/lib/whatsapp';
 import { listAdminOrphans } from '@/lib/adminApi';
 import { Pager } from '@/components/ui/pager';
+import { Skeleton } from '@/components/ui/skeleton';
 
 const field =
   'h-10 w-full rounded-lg border border-gva-hairline bg-gva-surface px-3 text-sm text-gva-ink outline-none focus:border-gva-green focus:ring-2 focus:ring-gva-green/20';
@@ -277,10 +278,28 @@ export function DonationCollectionPage() {
   );
 }
 
+/** Skeleton: summary tiles + table rows while the month / sponsor loads. */
 function LoadingBlock() {
   return (
-    <div className="flex h-48 items-center justify-center rounded-[var(--radius-card)] border border-gva-hairline bg-gva-surface text-gva-muted">
-      <Loader2 className="h-5 w-5 animate-spin" />
+    <div role="status" aria-busy="true" aria-label="Loading" className="space-y-4">
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+        {[0, 1, 2, 3].map((i) => (
+          <Skeleton key={i} className="h-20 rounded-[var(--radius-card)]" />
+        ))}
+      </div>
+      <div className="space-y-3 rounded-[var(--radius-card)] border border-gva-hairline bg-gva-surface p-4">
+        <Skeleton className="h-9 w-full max-w-sm rounded-lg" />
+        {[0, 1, 2, 3, 4, 5].map((i) => (
+          <div key={i} className="flex items-center gap-4 border-b border-gva-hairline/70 pb-3 last:border-0">
+            <Skeleton className="h-4 w-8" />
+            <Skeleton className="h-4 w-1/5" />
+            <Skeleton className="h-4 w-1/4" />
+            <Skeleton className="ml-auto h-4 w-20" />
+            <Skeleton className="h-7 w-20 rounded-lg" />
+          </div>
+        ))}
+      </div>
+      <span className="sr-only">Loading</span>
     </div>
   );
 }

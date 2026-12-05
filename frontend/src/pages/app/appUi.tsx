@@ -1,7 +1,8 @@
-import { CheckCircle2, Loader2, X, XCircle } from 'lucide-react';
+import { CheckCircle2, X, XCircle } from 'lucide-react';
 import { useEffect, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { cn } from '@/lib/utils';
+import { Skeleton } from '@/components/ui/skeleton';
 
 /** Small shared UI bits for the Mobile App admin pages. */
 
@@ -69,10 +70,21 @@ export function Label({ children, className }: { children: ReactNode; className?
   return <label className={cn('block space-y-1 text-xs font-semibold text-gva-ink-2', className)}>{children}</label>;
 }
 
-export function LoadingBlock() {
+/** Skeleton cards shown while a list loads. */
+export function LoadingBlock({ rows = 4 }: { rows?: number }) {
   return (
-    <div className="flex h-48 items-center justify-center rounded-[var(--radius-card)] border border-gva-hairline bg-gva-surface text-gva-muted">
-      <Loader2 className="h-5 w-5 animate-spin" />
+    <div role="status" aria-busy="true" aria-label="Loading" className="space-y-3">
+      {Array.from({ length: rows }).map((_, i) => (
+        <div key={i} className="flex items-center gap-4 rounded-[var(--radius-card)] border border-gva-hairline bg-gva-surface p-4">
+          <Skeleton className="h-11 w-11 shrink-0 rounded-xl" />
+          <div className="min-w-0 flex-1 space-y-2">
+            <Skeleton className="h-3 w-1/4" />
+            <Skeleton className="h-4 w-2/3" />
+          </div>
+          <Skeleton className="hidden h-8 w-24 rounded-lg sm:block" />
+        </div>
+      ))}
+      <span className="sr-only">Loading</span>
     </div>
   );
 }

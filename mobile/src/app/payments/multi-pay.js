@@ -6,7 +6,7 @@
  * primary CTA sits at y=678, above the 760 tab bar.
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { colors } from '../../theme/tokens';
 import { T } from '../../components/Abs';
@@ -16,6 +16,7 @@ import { PaymentsHeader, Tick } from '../../components/paymentsParts';
 import { ProofSheet } from '../../components/ProofSheet';
 import { api } from '../../api/client';
 import { formatAmount } from '../../lib/format';
+import { Loading } from '../../components/donor/Kit';
 
 const DEFAULT_AMOUNT = 30000;
 
@@ -179,8 +180,8 @@ export default function MultiPayScreen() {
             })}
 
             {loading && orphans.length === 0 ? (
-              <View style={{ position: 'absolute', left: 0, top: 320, width: 390, alignItems: 'center' }}>
-                <ActivityIndicator color={colors.green} />
+              <View style={{ position: 'absolute', left: 20, top: 310, width: 350 }}>
+                <Loading variant="rows" count={3} />
               </View>
             ) : null}
             {error ? (

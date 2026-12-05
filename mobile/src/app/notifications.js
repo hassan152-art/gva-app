@@ -2,7 +2,7 @@
  * In-app notifications — PayPal-style list + “mark all read” success toast.
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { api } from '../api/client';
@@ -16,6 +16,7 @@ import {
 } from '../lib/inAppNotifications';
 import { useInAppNotifications } from '../hooks/useInAppNotifications';
 import { useToast } from '../hooks/useToast';
+import { Loading } from '../components/donor/Kit';
 
 const KIND_ICON = {
   payment: { name: 'bell', bg: colors.orangeTint, color: colors.orangeInk },
@@ -115,8 +116,8 @@ export default function NotificationsScreen() {
         </View>
 
         {loading ? (
-          <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-            <ActivityIndicator color={colors.green} />
+          <View style={{ flex: 1, paddingHorizontal: 20 }}>
+            <Loading variant="rows" count={4} />
           </View>
         ) : (
           <ScrollView

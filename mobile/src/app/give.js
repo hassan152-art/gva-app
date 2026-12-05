@@ -211,7 +211,7 @@ export default function GiveScreen() {
 
       {/* 1. Children */}
       <Num n={1}>{kind === 'sponsorship' ? 'Child' : 'Children'}</Num>
-      {!loaded ? <Loading /> : null}
+      {!loaded ? <Loading variant="child" /> : null}
       {loaded && kind === 'payment' && !children.length ? (
         <Empty
           title="You don't sponsor a child yet"
@@ -317,7 +317,7 @@ export default function GiveScreen() {
       {/* 3. Account */}
       <Num n={3}>Send your donation to</Num>
       {account === undefined ? (
-        <Loading />
+        <Loading variant="account" />
       ) : account ? (
         <LinearGradient
           colors={[colors.greenDeep, colors.green, colors.greenLight]}

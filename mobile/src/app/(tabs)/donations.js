@@ -109,7 +109,7 @@ export default function DonationsScreen() {
     >
       {has ? <View style={{ height: 40 }} /> : null}
       <ErrorNote message={error} />
-      {!data && !error ? <Loading /> : null}
+      {!data && !error ? <Loading variant="stats" /> : null}
       {data && !has ? (
         <Empty
           icon="receipt"

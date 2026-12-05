@@ -86,7 +86,9 @@ async function request(path, { method = 'GET', body, signal, formData } = {}) {
   } catch (err) {
     if (err?.name === 'AbortError') throw err;
     throw new ApiError(
-      `Cannot reach the server at ${API_BASE}. Start the API (cd backend && npm run dev) and, on Android emulator, run: adb reverse tcp:4000 tcp:4000`,
+      formData
+        ? 'Upload failed. Check your internet, or try a smaller photo of the slip.'
+        : 'Cannot reach the server. Check your internet connection and try again.',
       { code: 'NETWORK' }
     );
   }
@@ -106,7 +108,10 @@ async function request(path, { method = 'GET', body, signal, formData } = {}) {
   }
 
   if (!res.ok) {
-    throw new ApiError(data?.error || `Request failed (${res.status})`, {
+    // Vercel answers bodies over ~4.5 MB with a plain-text 413 FUNCTION_PAYLOAD_TOO_LARGE.
+    const tooBig = res.status === 413 || /PAYLOAD_TOO_LARGE/i.test(text || '');
+    const msg = tooBig ? 'This file is too large. Please choose a smaller photo or PDF (under 4 MB).' : data?.error;
+    throw new ApiError(msg || `Request failed (${res.status})`, {
       status: res.status,
       errors: data?.errors,
     });

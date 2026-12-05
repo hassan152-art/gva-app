@@ -4,6 +4,7 @@
 import { useCallback, useState } from 'react';
 import { Platform } from 'react-native';
 import * as DocumentPicker from 'expo-document-picker';
+import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 
 /*
  * Last data each screen showed, kept in memory for this app session, so a tab
@@ -56,11 +57,42 @@ export async function pickFile() {
   return res.assets?.[0] || null;
 }
 
-/** Append a picked file to FormData (web needs a Blob, native a {uri,name,type}). */
-export async function appendFile(form, field, file) {
-  if (!file) return;
+/** The live API (Vercel) rejects request bodies over ~4.5 MB. */
+const MAX_UPLOAD_BYTES = 4 * 1024 * 1024;
+const MAX_SIDE = 1600;
+const TOO_BIG = 'This file is too large (over 4 MB). Please choose a smaller photo or PDF.';
+
+/**
+ * Phone camera photos are often 5–12 MB. Re-encode images as JPEG, at most
+ * 1600px on the long side (a few hundred KB), so slips upload fast and fit the
+ * limit. Falls back to the original file if the image can't be processed.
+ */
+async function shrinkImage(file) {
+  const isImage = /^image\//.test(file.mimeType || '') || /\.(jpe?g|png|webp|heic|heif)$/i.test(file.name || '');
+  if (!isImage) return file;
+  try {
+    let img = await ImageManipulator.manipulate(file.uri, { maxWidth: MAX_SIDE * 2, maxHeight: MAX_SIDE * 2 }).renderAsync();
+    if (img.width > MAX_SIDE || img.height > MAX_SIDE) {
+      img = await ImageManipulator.manipulate(img)
+        .resize(img.width >= img.height ? { width: MAX_SIDE } : { height: MAX_SIDE })
+        .renderAsync();
+    }
+    const out = await img.saveAsync({ compress: 0.7, format: SaveFormat.JPEG });
+    const base = (file.name || 'slip').replace(/\.[^.]+$/, '');
+    return { uri: out.uri, name: `${base}.jpg`, mimeType: 'image/jpeg' };
+  } catch {
+    return file;
+  }
+}
+
+/** Append a picked file to FormData (web needs a Blob, native a {uri,name,type}). Images are shrunk first. */
+export async function appendFile(form, field, picked) {
+  if (!picked) return;
+  const file = await shrinkImage(picked);
+  if (file === picked && picked.size > MAX_UPLOAD_BYTES) throw new Error(TOO_BIG);
   if (Platform.OS === 'web') {
     const blob = file.file || (await fetch(file.uri).then((r) => r.blob()));
+    if (blob.size > MAX_UPLOAD_BYTES) throw new Error(TOO_BIG);
     form.append(field, blob, file.name || 'upload.png');
   } else {
     form.append(field, { uri: file.uri, name: file.name || 'upload.png', type: file.mimeType || 'image/png' });
@@ -76,8 +108,8 @@ export function pkr(n) {
 /** Short money for small tiles: 30,000 → "PKR 30K", 1,250,000 → "PKR 1.3M". */
 export function pkrShort(n) {
   const v = Math.round(Number(n) || 0);
-  if (v >= 1_000_000) return `PKR ${(v / 1_000_000).toFixed(1).replace(/.0$/, '')}M`;
-  if (v >= 10_000) return `PKR ${(v / 1_000).toFixed(v >= 100_000 ? 0 : 1).replace(/.0$/, '')}K`;
+  if (v >= 1_000_000) return `PKR ${(v / 1_000_000).toFixed(1).replace(/\.0$/, '')}M`;
+  if (v >= 10_000) return `PKR ${(v / 1_000).toFixed(v >= 100_000 ? 0 : 1).replace(/\.0$/, '')}K`;
   return pkr(v);
 }
 

@@ -10,7 +10,7 @@
  * Cloudious (Drive folder GVA-APP) and stores the returned URL.
  */
 import { useState } from 'react';
-import { Modal, Platform, Pressable, TextInput, View } from 'react-native';
+import { Modal, Pressable, TextInput, View } from 'react-native';
 import * as DocumentPicker from 'expo-document-picker';
 import { colors } from '../theme/tokens';
 import { fonts } from '../theme/fonts';
@@ -19,6 +19,7 @@ import { Icon } from './Icon';
 import { api } from '../api/client';
 import { useToast } from '../hooks/useToast';
 import { formatAmount } from '../lib/format';
+import { appendFile } from '../lib/donorApp';
 
 export function ProofSheet({ visible, onClose, allocations, total, count, onSubmitted }) {
   const [proof, setProof] = useState(null);
@@ -57,17 +58,7 @@ export function ProofSheet({ visible, onClose, allocations, total, count, onSubm
       form.append('method', 'bank_transfer');
       if (note.trim()) form.append('note', note.trim());
 
-      if (Platform.OS === 'web') {
-        // On web the picker hands back a blob URL; fetch it back into a Blob.
-        const blob = await fetch(proof.uri).then((r) => r.blob());
-        form.append('proof', blob, proof.name || 'proof.png');
-      } else {
-        form.append('proof', {
-          uri: proof.uri,
-          name: proof.name || 'proof.png',
-          type: proof.mimeType || 'image/png',
-        });
-      }
+      await appendFile(form, 'proof', proof); // shrinks big photos to fit the upload limit
 
       await api.submitPayment(form);
       setProof(null);

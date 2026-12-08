@@ -6,6 +6,7 @@ import { useCallback, useState } from "react";
 import { Linking, Pressable, TextInput, View } from "react-native";
 import { useFocusEffect, useLocalSearchParams } from "expo-router";
 import { api } from "../../api/client";
+import { useAuth } from "../../hooks/useAuth";
 import { Text } from "../../components/Text";
 import { Icon } from "../../components/Icon";
 import { Button } from "../../components/ui";
@@ -22,6 +23,7 @@ import { appendFile, fmtDate, pickFile, viewUrl } from "../../lib/donorApp";
 
 export default function TicketScreen() {
   const { id } = useLocalSearchParams();
+  const { user } = useAuth();
   const [t, setT] = useState(null);
   const [error, setError] = useState(null);
   const [reply, setReply] = useState("");
@@ -61,6 +63,7 @@ export default function TicketScreen() {
       subtitle={t?.subject}
       back
       tab="help"
+      withTabBar={user?.role !== "orphan"}
     >
       <ErrorNote message={error} />
       {!t && !error ? <Loading variant="chat" /> : null}

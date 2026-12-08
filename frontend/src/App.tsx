@@ -54,6 +54,12 @@ const KafalatReportPage = lazy(() =>
     default: m.KafalatReportPage,
   })),
 );
+const OrphanTablePage = lazy(() =>
+  import('@/pages/organization/OrphanTablePage').then((m) => ({ default: m.OrphanTablePage })),
+);
+const GazaHandoverPage = lazy(() =>
+  import('@/pages/gaza/GazaHandoverPage').then((m) => ({ default: m.GazaHandoverPage })),
+);
 const FopSponsorsPage = lazy(() =>
   import('@/pages/fop/FopSponsorsPage').then((m) => ({ default: m.FopSponsorsPage })),
 );
@@ -193,6 +199,8 @@ export default function App() {
               element={<OrphanProfilePage kind="orphan" />}
             />
             <Route path="organization/kafalat" element={<KafalatReportPage />} />
+            <Route path="organization/orphan-table" element={<OrphanTablePage />} />
+            <Route path="gaza/handover" element={<GazaHandoverPage />} />
 
             <Route path="fop/sponsors" element={<FopSponsorsPage />} />
             <Route path="fop/sponsors/:code" element={<FopSponsorProfilePage />} />

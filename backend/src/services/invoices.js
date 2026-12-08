@@ -119,24 +119,36 @@ async function nextNo(client, seq, prefix) {
 // Create donation invoices (bulk or individual)
 // ---------------------------------------------------------------------------
 
+/** Placeholder sponsors from the import ("N/A" / "No Sponsor") never get invoices. */
+const PLACEHOLDER_SPONSOR_SQL = "SELECT code FROM kafalat_sponsors WHERE code ILIKE 'N/A' OR name ILIKE 'no sponsor%'";
+
+/**
+ * The one rule for "this child is billed for month X" ($1 = year*12 + month-1):
+ * it has a real sponsor, and that sponsor had started by that month.
+ * The bulk run, the month banner and the automatic monthly run all use it,
+ * so "N children have no invoice" always matches what Create will do.
+ * Needs `orphans o LEFT JOIN kafalat_sponsors ks ON ks.code = o.roster_sponsor_code`.
+ */
+const STARTED_SQL = `NOT (ks.added_on IS NOT NULL AND
+  EXTRACT(YEAR FROM ks.added_on)::int * 12 + EXTRACT(MONTH FROM ks.added_on)::int - 1 > $1)`;
+const REAL_SPONSOR_SQL = `o.roster_sponsor_code IS NOT NULL AND o.roster_sponsor_code NOT IN (${PLACEHOLDER_SPONSOR_SQL})`;
+
 /**
  * Raise invoices for a month. Without sponsorCode/orphanIds: every child that
  * has a sponsor (bulk monthly run). Children whose sponsor
  * joined after that month are skipped; existing invoices are left alone.
+ * With no amount typed, each child is billed its own monthly amount.
  */
 export async function createInvoices({ year, month, sponsorCode, orphanIds, amountPkr, dueDate, note, userId }) {
   if (!Number.isInteger(year) || year < 2020 || year > 2100) throw fail(422, 'Year is required');
   if (!Number.isInteger(month) || month < 1 || month > 12) throw fail(422, 'Month is required');
-  const amount = amountPkr == null || amountPkr === '' ? KAFALAT.monthlyPkr : Number.parseInt(String(amountPkr), 10);
-  if (!Number.isFinite(amount) || amount <= 0) throw fail(422, 'Amount must be more than 0');
+  const typed = amountPkr == null || amountPkr === '' ? null : Number.parseInt(String(amountPkr), 10);
+  if (typed !== null && (!Number.isFinite(typed) || typed <= 0)) throw fail(422, 'Amount must be more than 0');
+  const amountFor = (c) => typed ?? (Number(c.monthly_amount_pkr) > 0 ? Number(c.monthly_amount_pkr) : KAFALAT.monthlyPkr);
   const ids = Array.isArray(orphanIds) ? orphanIds.map((x) => Number.parseInt(String(x), 10)).filter(Number.isFinite) : null;
 
   const params = [year * 12 + (month - 1)];
-  // Placeholder sponsors from the import ("N/A" / "No Sponsor") never get invoices.
-  const where = [
-    'o.roster_sponsor_code IS NOT NULL',
-    "o.roster_sponsor_code NOT IN (SELECT code FROM kafalat_sponsors WHERE code ILIKE 'N/A' OR name ILIKE 'no sponsor%')",
-  ];
+  const where = [REAL_SPONSOR_SQL];
   if (sponsorCode) {
     params.push(String(sponsorCode).trim());
     where.push(`upper(o.roster_sponsor_code) = upper($${params.length})`);
@@ -146,9 +158,10 @@ export async function createInvoices({ year, month, sponsorCode, orphanIds, amou
     where.push(`o.id = ANY($${params.length}::bigint[])`);
   }
   const children = await query(
-    `SELECT o.id, o.roster_sponsor_code,
-            (ks.added_on IS NOT NULL AND
-             EXTRACT(YEAR FROM ks.added_on)::int * 12 + EXTRACT(MONTH FROM ks.added_on)::int - 1 > $1) AS not_yet
+    `SELECT o.id, o.roster_sponsor_code, o.monthly_amount_pkr,
+            NOT (${STARTED_SQL}) AS not_yet,
+            EXISTS (SELECT 1 FROM kafalat_invoices i
+                     WHERE i.orphan_id = o.id AND i.year * 12 + i.month - 1 = $1) AS has_invoice
        FROM orphans o
        LEFT JOIN kafalat_sponsors ks ON ks.code = o.roster_sponsor_code
       WHERE ${where.join(' AND ')}
@@ -166,12 +179,17 @@ export async function createInvoices({ year, month, sponsorCode, orphanIds, amou
         notYet += 1;
         continue;
       }
+      // Already invoiced: count it without using up an invoice number.
+      if (c.has_invoice) {
+        existing += 1;
+        continue;
+      }
       const invoiceNo = await nextNo(client, 'kafalat_invoice_no_seq', 'INV');
       const res = await client.query(
         `INSERT INTO kafalat_invoices (invoice_no, orphan_id, sponsor_code, year, month, amount_pkr, due_date, note, created_by)
          VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)
          ON CONFLICT (orphan_id, year, month) DO NOTHING RETURNING id`,
-        [invoiceNo, c.id, c.roster_sponsor_code, year, month, amount, due, clean(note), userId || null],
+        [invoiceNo, c.id, c.roster_sponsor_code, year, month, amountFor(c), due, clean(note), userId || null],
       );
       if (res.rows.length) created += 1;
       else existing += 1;
@@ -236,10 +254,14 @@ export async function monthReceivables({ year, month, status, q, page = 1, pageS
   );
   const all = rows.map(invoiceDto);
   const sponsoredWithoutInvoice = await queryOne(
-    `SELECT count(*)::int AS n FROM orphans o
+    `SELECT count(*) FILTER (WHERE ${REAL_SPONSOR_SQL} AND ${STARTED_SQL})::int AS n,
+            count(*) FILTER (WHERE ${REAL_SPONSOR_SQL} AND NOT (${STARTED_SQL}))::int AS not_yet,
+            count(*) FILTER (WHERE o.roster_sponsor_code IN (${PLACEHOLDER_SPONSOR_SQL}))::int AS placeholder
+       FROM orphans o
+       LEFT JOIN kafalat_sponsors ks ON ks.code = o.roster_sponsor_code
       WHERE o.roster_sponsor_code IS NOT NULL
-        AND NOT EXISTS (SELECT 1 FROM kafalat_invoices i WHERE i.orphan_id = o.id AND i.year = $1 AND i.month = $2)`,
-    [year, month],
+        AND NOT EXISTS (SELECT 1 FROM kafalat_invoices i WHERE i.orphan_id = o.id AND i.year = $2 AND i.month = $3)`,
+    [year * 12 + (month - 1), year, month],
   );
   return {
     year,
@@ -247,6 +269,11 @@ export async function monthReceivables({ year, month, status, q, page = 1, pageS
     monthLabel: MONTH_NAMES[month - 1],
     totals: totalsOf(all),
     notInvoiced: sponsoredWithoutInvoice.n,
+    // Children with a sponsor code that are left out on purpose, so the page can say why.
+    notInvoicedSkipped: {
+      sponsorNotStartedYet: sponsoredWithoutInvoice.not_yet,
+      noRealSponsor: sponsoredWithoutInvoice.placeholder,
+    },
     ...(() => {
       const filtered = status ? all.filter((i) => i.status === status || (status === 'unpaid' && i.status === 'partial')) : all;
       const size = Math.min(200, Math.max(1, pageSize));
@@ -573,4 +600,35 @@ export async function receiveFormSubmission(payload) {
   );
   if (!rows.length) throw fail(422, 'Empty submission');
   return importDonations(rows, { source: 'online_form' });
+}
+
+// ---------------------------------------------------------------------------
+// Automatic monthly cycle
+// ---------------------------------------------------------------------------
+
+let autoRunDay = null;
+
+/**
+ * Raise this month's invoice for every billed child, once a day per server:
+ * the first admin or donor request of the day runs it. Existing invoices are
+ * never changed, so running it again is harmless. Unpaid earlier months stay
+ * open and show up as arrears in the sponsor ledger and statements.
+ */
+export async function ensureMonthlyInvoices(now = new Date()) {
+  const day = now.toISOString().slice(0, 10);
+  if (autoRunDay === day) return null;
+  autoRunDay = day;
+  try {
+    const r = await createInvoices({
+      year: now.getUTCFullYear(),
+      month: now.getUTCMonth() + 1,
+      note: 'Monthly invoice (automatic)',
+    });
+    if (r.created) console.log(`[invoices] automatic run: ${r.created} created for ${r.monthLabel}`);
+    return r;
+  } catch (e) {
+    autoRunDay = null; // try again on the next request
+    console.warn('[invoices] automatic run failed:', e.message);
+    return null;
+  }
 }

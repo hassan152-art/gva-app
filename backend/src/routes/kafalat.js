@@ -2,6 +2,8 @@ import express, { Router } from 'express';
 import { query, queryOne } from '../db/index.js';
 import { requireAuth, asyncRoute } from '../lib/auth.js';
 import { requireAdmin } from '../lib/requireAdmin.js';
+import { cleanListName } from '../lib/orphanLists.js';
+import { orphanTable } from '../services/orphanTable.js';
 import {
   addDonation,
   assignDonation,
@@ -23,10 +25,13 @@ import {
   receivePayment,
   sponsorLedger,
   updateInvoice,
+  ensureMonthlyInvoices,
 } from '../services/invoices.js';
 
 const router = Router();
 router.use(requireAuth, requireAdmin);
+// Raise this month's invoices automatically (once a day) before any page reads them.
+router.use(asyncRoute(async (_req, _res, next) => { await ensureMonthlyInvoices(); next(); }));
 
 function yearMonth(req) {
   const now = new Date();
@@ -43,6 +48,29 @@ router.get(
     const { year, month } = yearMonth(req);
     const kind = req.query.kind === 'student' ? 'student' : 'orphan';
     res.json(await kafalatMonthReport({ year, month, kind }));
+  }),
+);
+
+/**
+ * GET /admin/kafalat/orphan-table?list=&q=&status=&year=&month=&page=&kind=
+ * One row per child with sponsor, organization and money. status = paid | unpaid | arrears | waiting.
+ */
+router.get(
+  '/orphan-table',
+  asyncRoute(async (req, res) => {
+    const { year, month } = yearMonth(req);
+    res.json(
+      await orphanTable({
+        kind: req.query.kind === 'student' ? 'student' : 'orphan',
+        list: String(req.query.list || ''),
+        q: String(req.query.q || ''),
+        status: String(req.query.status || ''),
+        year,
+        month,
+        page: Number.parseInt(String(req.query.page || '1'), 10) || 1,
+        pageSize: Number.parseInt(String(req.query.pageSize || '50'), 10) || 50,
+      }),
+    );
   }),
 );
 
@@ -117,7 +145,11 @@ router.post(
     if (rows.length === 0) return res.status(422).json({ error: 'The file has no rows' });
     const type = req.params.type;
     let result;
-    if (type === 'orphans') result = await importOrphans(rows);
+    if (type === 'orphans') {
+      // ?list=List 12 puts every row in that list (upload from the Orphans page).
+      const listName = cleanListName(req.query.list);
+      result = await importOrphans(rows, { listName, kind: req.query.kind === 'student' ? 'student' : 'orphan' });
+    }
     else if (type === 'sponsors') result = await importSponsors(rows);
     else if (type === 'donations') result = await importDonations(rows);
     else if (type === 'events') result = await importEvents(rows);
@@ -168,7 +200,9 @@ router.post(
       note: b.note,
       userId: req.user?.id,
     });
-    const extra = result.existing ? ` · ${result.existing} already existed` : '';
+    const extra =
+      (result.existing ? ` · ${result.existing} already existed` : '') +
+      (result.skippedNotYetSponsored ? ` · ${result.skippedNotYetSponsored} skipped (sponsor started after this month)` : '');
     res.status(201).json({
       ok: true,
       ...result,

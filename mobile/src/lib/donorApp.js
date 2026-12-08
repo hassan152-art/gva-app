@@ -115,7 +115,9 @@ export function pkrShort(n) {
 
 export function fmtDate(iso) {
   if (!iso) return '—';
-  const d = new Date(iso);
+  // "2026-11-09" is a calendar day: read it as local, not UTC midnight (which shows the day before in the Americas).
+  const day = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso));
+  const d = day ? new Date(Number(day[1]), Number(day[2]) - 1, Number(day[3])) : new Date(iso);
   return `${String(d.getDate()).padStart(2, '0')} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`;
 }
 

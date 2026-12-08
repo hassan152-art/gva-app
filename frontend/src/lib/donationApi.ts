@@ -97,6 +97,7 @@ export type MonthReceivables = {
   monthLabel: string;
   totals: FeeTotals;
   notInvoiced: number;
+  notInvoicedSkipped?: { sponsorNotStartedYet: number; noRealSponsor: number };
   invoices: Invoice[];
   page: number;
   pageSize: number;

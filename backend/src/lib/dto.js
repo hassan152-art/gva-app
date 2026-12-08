@@ -101,6 +101,7 @@ export function userDto(row) {
     phone: row.phone,
     initial: row.avatar_initial || initialOf(row.full_name),
     role: row.role,
+    orphanId: row.orphan_id ? String(row.orphan_id) : null,
     avatarUrl,
     avatarThumbnailUrl: avatarUrl ? resolveMediaPreviewUrl(avatarUrl, 192) : null,
     memberSince: new Date(row.created_at).toLocaleDateString('en-US', {

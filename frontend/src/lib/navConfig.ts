@@ -3,12 +3,15 @@ import {
   BadgeCheck,
   Building2,
   MessageSquareWarning,
-  Smartphone,
   CalendarDays,
   ClipboardCheck,
   CreditCard,
   DollarSign,
   Heart,
+  HandCoins,
+  BarChart3,
+  Settings,
+  Table2,
   Home as BankIcon,
   Landmark,
   ReceiptText,
@@ -39,50 +42,80 @@ export function isNavGroup(entry: NavEntry): entry is NavGroup {
 }
 
 /**
- * Sidebar, laid out like the FOP back-office:
- *   FOP MANAGEMENT
- *   Dashboard · Profiles ▸ (Sponsors, User, Organizations, Orphans, Orphans table)
- *   Send Reminder · Donation Summary · Online Donation · Bank Details · Event Submissions
+ * Sidebar, by what the team does:
+ *   Dashboard
+ *   This month ▸ Donation Collection · Gaza Handover · Sponsorship Approvals · Send Reminder
+ *   Orphans    ▸ Orphans (data entry & Excel) · Orphan Table · Organizations
+ *   Donors     ▸ Sponsors · App Users · Complaints
+ *   Reports    ▸ Monthly paid report · Donation Summary · Online Donation · Bank Details · Event Submissions
+ *   Settings   ▸ Payment Accounts
  */
 export const NAV_SECTION_TITLE = 'FOP Management';
 
-export const PROFILES_NAV: NavGroup = {
-  id: 'profiles',
-  label: 'Profiles',
-  icon: Users,
+/** The monthly cycle: invoices → money in → handed over in Gaza. */
+export const MONTH_NAV: NavGroup = {
+  id: 'this-month',
+  label: 'This month',
+  icon: CalendarDays,
   children: [
-    { id: 'profiles-sponsors', label: 'Sponsors', to: '/fop/sponsors', icon: UserRound },
-    { id: 'profiles-user', label: 'User', to: '/organization/sponsors', icon: Users },
-    { id: 'profiles-organizations', label: 'Organizations', to: '/organization/organizations', icon: Landmark },
-    { id: 'profiles-orphans', label: 'Orphans', to: '/organization/orphans', icon: Heart },
-    { id: 'profiles-orphans-table', label: 'Orphans table', to: '/organization/kafalat', icon: ClipboardCheck },
+    { id: 'donation-collection', label: 'Donation Collection', to: '/fop/donation-collection', icon: ReceiptText },
+    { id: 'gaza-handover', label: 'Gaza Handover', to: '/gaza/handover', icon: HandCoins },
+    { id: 'app-approvals', label: 'Sponsorship Approvals', to: '/app/approvals', icon: BadgeCheck },
+    { id: 'send-reminder', label: 'Send Reminder', to: '/fop/send-reminder', icon: MessageCircle },
   ],
 };
 
-/** Mobile donor app: approvals, complaints, bank account shown in the app. */
-export const MOBILE_APP_NAV: NavGroup = {
-  id: 'mobile-app',
-  label: 'Mobile App',
-  icon: Smartphone,
+export const ORPHANS_NAV: NavGroup = {
+  id: 'orphans',
+  label: 'Orphans',
+  icon: Heart,
   children: [
-    { id: 'app-approvals', label: 'Sponsorship Approvals', to: '/app/approvals', icon: BadgeCheck },
-    { id: 'app-complaints', label: 'Complaints', to: '/app/complaints', icon: MessageSquareWarning },
-    { id: 'app-payment-accounts', label: 'Payment Accounts', to: '/app/payment-accounts', icon: Building2 },
+    { id: 'profiles-orphans', label: 'Orphans (data entry)', to: '/organization/orphans', icon: Heart },
+    { id: 'profiles-orphan-table', label: 'Orphan Table', to: '/organization/orphan-table', icon: Table2 },
+    { id: 'profiles-organizations', label: 'Organizations', to: '/organization/organizations', icon: Landmark },
   ],
+};
+
+export const DONORS_NAV: NavGroup = {
+  id: 'donors',
+  label: 'Donors',
+  icon: Users,
+  children: [
+    { id: 'profiles-sponsors', label: 'Sponsors', to: '/fop/sponsors', icon: UserRound },
+    { id: 'profiles-user', label: 'App Users & Gaza Team', to: '/organization/sponsors', icon: Users },
+    { id: 'app-complaints', label: 'Complaints', to: '/app/complaints', icon: MessageSquareWarning },
+  ],
+};
+
+export const REPORTS_NAV: NavGroup = {
+  id: 'reports',
+  label: 'Reports',
+  icon: BarChart3,
+  children: [
+    { id: 'profiles-orphans-table', label: 'Monthly paid report', to: '/organization/kafalat', icon: ClipboardCheck },
+    { id: 'donation-summary', label: 'Donation Summary', to: '/fop/donation-summary', icon: DollarSign },
+    { id: 'online-donation', label: 'Online Donation', to: '/fop/online-donations', icon: CreditCard },
+    { id: 'bank-details', label: 'Bank Details', to: '/fop/banks', icon: BankIcon },
+    { id: 'event-submissions', label: 'Event Submissions', to: '/fop/events', icon: CalendarDays },
+  ],
+};
+
+export const SETTINGS_NAV: NavGroup = {
+  id: 'settings',
+  label: 'Settings',
+  icon: Settings,
+  children: [{ id: 'app-payment-accounts', label: 'Payment Accounts', to: '/app/payment-accounts', icon: Building2 }],
 };
 
 /** Sidebar nav, top to bottom. */
 export function getNavEntries(): NavEntry[] {
   return [
     { id: 'dashboard', label: 'Dashboard', to: '/', icon: Activity },
-    PROFILES_NAV,
-    { id: 'donation-collection', label: 'Donation Collection', to: '/fop/donation-collection', icon: ReceiptText },
-    MOBILE_APP_NAV,
-    { id: 'send-reminder', label: 'Send Reminder', to: '/fop/send-reminder', icon: MessageCircle },
-    { id: 'donation-summary', label: 'Donation Summary', to: '/fop/donation-summary', icon: DollarSign },
-    { id: 'online-donation', label: 'Online Donation', to: '/fop/online-donations', icon: CreditCard },
-    { id: 'bank-details', label: 'Bank Details', to: '/fop/banks', icon: BankIcon },
-    { id: 'event-submissions', label: 'Event Submissions', to: '/fop/events', icon: CalendarDays },
+    MONTH_NAV,
+    ORPHANS_NAV,
+    DONORS_NAV,
+    REPORTS_NAV,
+    SETTINGS_NAV,
   ];
 }
 
@@ -123,10 +156,12 @@ export function titleForPath(pathname: string): string {
     '/chat': 'Chat',
     '/reports': 'Reports',
     '/organization/organizations': 'Organizations',
-    '/organization/sponsors': 'App Users',
+    '/organization/sponsors': 'App Users & Gaza Team',
     '/organization/orphans': 'Orphans',
     '/organization/students': 'Students',
-    '/organization/kafalat': 'Orphans table',
+    '/organization/kafalat': 'Monthly paid report',
+    '/organization/orphan-table': 'Orphan Table',
+    '/gaza/handover': 'Gaza Handover',
     '/fop/sponsors': 'Sponsors',
     '/fop/send-reminder': 'Send Reminder',
     '/fop/donation-summary': 'Donation Summary',

@@ -56,6 +56,7 @@ export function ComplaintsPage() {
   const [params, setParams] = useSearchParams();
   const openId = params.get('ticket');
   const [filter, setFilter] = useState<Filter>('pending');
+  const [from, setFrom] = useState<'donor' | 'orphan' | null>(null);
   const [tickets, setTickets] = useState<TicketSummary[] | null>(null);
   const [counts, setCounts] = useState<TicketCounts | null>(null);
   const [loading, setLoading] = useState(false);
@@ -64,7 +65,7 @@ export function ComplaintsPage() {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await donorAppApi.listTickets(filter);
+      const res = await donorAppApi.listTickets(filter, from);
       setTickets(res.tickets);
       setCounts(res.counts);
       setError(null);
@@ -74,7 +75,7 @@ export function ComplaintsPage() {
     } finally {
       setLoading(false);
     }
-  }, [filter]);
+  }, [filter, from]);
 
   useEffect(() => {
     setTickets(null);
@@ -107,7 +108,23 @@ export function ComplaintsPage() {
       <div className={cn('flex flex-wrap items-start justify-between gap-3', openId && 'hidden lg:flex')}>
         <div className="min-w-0">
           <h1 className="font-display text-2xl font-bold text-gva-ink">Complaints</h1>
-          <p className="text-sm text-gva-muted">Tickets donors raised from the mobile app.</p>
+          <p className="text-sm text-gva-muted">Complaints from donors and from orphans / guardians in the mobile app.</p>
+          <div className="mt-2 flex gap-1 rounded-lg bg-gva-canvas p-1 text-xs font-semibold">
+            {([
+              [null, 'Everyone'],
+              ['donor', 'Donors'],
+              ['orphan', 'Orphans'],
+            ] as const).map(([v, l]) => (
+              <button
+                key={l}
+                type="button"
+                onClick={() => setFrom(v)}
+                className={cn('rounded-md px-2.5 py-1', from === v ? 'bg-gva-surface text-gva-ink shadow-sm' : 'text-gva-muted')}
+              >
+                {l}
+              </button>
+            ))}
+          </div>
         </div>
         <button type="button" className={btn} onClick={() => void load()} disabled={loading}>
           <RefreshCw className={cn('h-4 w-4', loading && 'animate-spin')} /> Refresh
@@ -202,12 +219,15 @@ function TicketRow({ ticket: t, active, onOpen }: { ticket: TicketSummary; activ
       </div>
       <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-gva-ink-2">
         <span className="rounded bg-gva-canvas px-1.5 py-px font-semibold">{TICKET_CATEGORY_LABEL[t.category] ?? t.category}</span>
-        <span className="truncate">{t.donor.name ?? 'Donor'}</span>
+        {t.from === 'orphan' ? (
+          <span className="rounded bg-amber-50 px-1.5 py-px font-semibold text-amber-800">Orphan</span>
+        ) : null}
+        <span className="truncate">{t.donor.name ?? (t.from === 'orphan' ? 'Orphan' : 'Donor')}</span>
         {t.child?.code ? <span className="font-mono text-gva-muted">· {t.child.code}</span> : null}
       </div>
       {t.lastMessage ? (
         <p className="mt-1.5 line-clamp-2 break-words text-xs text-gva-muted">
-          <span className="font-semibold">{t.lastMessage.role === 'admin' ? 'You: ' : 'Donor: '}</span>
+          <span className="font-semibold">{t.lastMessage.role === 'admin' ? 'You: ' : t.lastMessage.role === 'orphan' ? 'Orphan: ' : 'Donor: '}</span>
           {t.lastMessage.body}
         </p>
       ) : null}

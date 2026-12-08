@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import { Pressable, TextInput, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { api } from '../../api/client';
+import { useAuth } from '../../hooks/useAuth';
 import { Text } from '../../components/Text';
 import { Icon } from '../../components/Icon';
 import { Button } from '../../components/ui';
@@ -23,6 +24,7 @@ const input = { borderRadius: 12, borderWidth: 1, borderColor: colors.fieldBorde
 
 export default function NewTicket() {
   const router = useRouter();
+  const { user } = useAuth();
   const [category, setCategory] = useState('payment');
   const [subject, setSubject] = useState('');
   const [message, setMessage] = useState('');
@@ -61,7 +63,7 @@ export default function NewTicket() {
   }
 
   return (
-    <Page title="New complaint" subtitle="Our team replies here" back tab="help">
+    <Page title="New complaint" subtitle="Our team replies here" back tab="help" withTabBar={user?.role !== 'orphan'}>
       <ErrorNote message={error} />
       <SectionLabel>Type</SectionLabel>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>

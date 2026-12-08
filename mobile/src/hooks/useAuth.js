@@ -100,6 +100,16 @@ export function AuthProvider({ children }) {
     return nextUser;
   }, []);
 
+  /** Orphan / guardian: orphan code + the PIN from the admin. */
+  const signInOrphan = useCallback(async (code, pin) => {
+    const { token: next, user: nextUser } = await api.orphanLogin(code, pin);
+    tokenRef.current = next;
+    setToken(next);
+    setUser(nextUser);
+    await writeToken(next);
+    return nextUser;
+  }, []);
+
   const register = useCallback(async (payload) => {
     const { token: next, user: nextUser } = await api.register(payload);
     tokenRef.current = next;
@@ -131,11 +141,12 @@ export function AuthProvider({ children }) {
       restoring,
       signedIn: Boolean(token && user),
       signIn,
+      signInOrphan,
       register,
       signOut,
       refreshUser,
     }),
-    [token, user, restoring, signIn, register, signOut, refreshUser]
+    [token, user, restoring, signIn, signInOrphan, register, signOut, refreshUser]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

@@ -112,6 +112,23 @@ export default function SignInScreen() {
       </View>
 
       <Button label="Sign in" onPress={submit} loading={busy} height={56} radius={radii.chip} />
+
+      <Pressable
+        onPress={() => router.push('/orphan-sign-in')}
+        accessibilityRole="button"
+        style={{
+          marginTop: space.base,
+          paddingVertical: 14,
+          borderRadius: radii.chip,
+          borderWidth: 1,
+          borderColor: colors.hairline,
+          alignItems: 'center',
+        }}
+      >
+        <Text variant="label" color={colors.ink2} style={{ fontSize: 15 }}>
+          I am an orphan / guardian
+        </Text>
+      </Pressable>
     </AuthShell>
   );
 }

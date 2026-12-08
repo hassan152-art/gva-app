@@ -15,6 +15,7 @@ export function createAdminSponsor(payload: {
   fullName: string;
   email: string;
   phone?: string;
+  role?: string;
 }): Promise<{ sponsor: AdminSponsor; tempPassword: string; message: string }> {
   return apiRequest('/admin/sponsors', {
     method: 'POST',
@@ -25,7 +26,7 @@ export function createAdminSponsor(payload: {
 
 export function updateAdminSponsor(
   id: string,
-  payload: { fullName?: string; email?: string; phone?: string },
+  payload: { fullName?: string; email?: string; phone?: string; role?: string },
 ): Promise<{ sponsor: AdminSponsor; message: string }> {
   return apiRequest(`/admin/sponsors/${id}`, {
     method: 'PATCH',
@@ -60,11 +61,46 @@ export function listAdminOrphans(params: {
   return apiRequest(`/admin/orphans?${qs.toString()}`);
 }
 
-export type OrphanListCount = { name: string | null; total: number; sponsored: number };
+export type OrphanListCount = { id?: string | null; name: string | null; total: number; sponsored: number };
 
 /** Old portal lists (List 1, List 2 …) with child counts. name null = children with no list. */
 export function listOrphanLists(kind: 'orphan' | 'student'): Promise<{ lists: OrphanListCount[] }> {
   return apiRequest(`/admin/orphan-lists?kind=${kind}`);
+}
+
+export function createOrphanList(name: string, kind: 'orphan' | 'student'): Promise<{ list: OrphanListCount }> {
+  return apiRequest('/admin/orphan-lists', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name, kind }),
+  });
+}
+
+export function renameOrphanList(id: string, name: string): Promise<{ ok: true; message: string }> {
+  return apiRequest(`/admin/orphan-lists/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name }),
+  });
+}
+
+export function deleteOrphanList(id: string): Promise<{ ok: true }> {
+  return apiRequest(`/admin/orphan-lists/${encodeURIComponent(id)}`, { method: 'DELETE' });
+}
+
+/** Upload sheet rows (as CSV text) into one list; existing codes are updated, new codes added. */
+export function importOrphansIntoList(
+  csv: string,
+  list: string,
+  kind: 'orphan' | 'student',
+): Promise<{ ok: true; rows: number; created: number; updated: number; skipped: number }> {
+  const qs = new URLSearchParams({ kind });
+  if (list) qs.set('list', list);
+  return apiRequest(`/admin/kafalat/import/orphans?${qs}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'text/csv' },
+    body: csv,
+  });
 }
 
 export function createAdminOrphan(

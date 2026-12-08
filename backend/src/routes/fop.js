@@ -6,10 +6,13 @@ import { Router } from 'express';
 import { query, queryOne } from '../db/index.js';
 import { requireAuth, asyncRoute } from '../lib/auth.js';
 import { requireAdmin } from '../lib/requireAdmin.js';
+import { ensureMonthlyInvoices } from '../services/invoices.js';
 import { KAFALAT, MONTH_NAMES, kafalatMonthReport, usd } from '../services/kafalat.js';
 
 const router = Router();
 router.use(requireAuth, requireAdmin);
+// Raise this month's invoices automatically (once a day) before any page reads them.
+router.use(asyncRoute(async (_req, _res, next) => { await ensureMonthlyInvoices(); next(); }));
 
 const int = (v, d) => {
   const n = Number.parseInt(String(v ?? ''), 10);

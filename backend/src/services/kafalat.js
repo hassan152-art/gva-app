@@ -209,10 +209,24 @@ export async function importSponsors(rows) {
   return { imported: count, skipped: rows.length - count };
 }
 
-export async function importOrphans(rows) {
+/**
+ * Orphans from a sheet (Excel converted in the browser, or CSV), upserted by Code.
+ * listName: put every row in this list (the list the admin uploaded into);
+ * otherwise each row's "Orphans List Name" / "List" column is used.
+ * Columns that are not in the sheet never blank out what is already saved.
+ */
+export async function importOrphans(rows, { listName = null, kind = 'orphan' } = {}) {
   let created = 0;
   let updated = 0;
   let skipped = 0;
+  const header = rows.length ? Object.keys(rows[0]) : [];
+  const has = (aliases) => header.some((k) => aliases.some((a) => norm(k) === norm(a)));
+  const hasList = Boolean(listName) || has(['Orphans List Name', 'List']);
+  const hasOrg = has(['Organization']);
+  const hasSponsor = has(['Sponsor Code']);
+  const hasMonthly = has(['Monthly Amount']);
+  const hasExternal = has(['Orphan ID']);
+  const recordKind = kind === 'student' ? 'student' : 'orphan';
   await withTransaction(async (client) => {
     for (const r of rows) {
       const code = clean(pick(r, ['Code', 'Orphan Code']));
@@ -251,7 +265,7 @@ export async function importOrphans(rows) {
         clean(pick(r, ['Child Phone', 'WhatsApp'])),
         monthly,
         sponsorCode ? 'sponsored' : 'waiting',
-        clean(pick(r, ['Orphans List Name', 'List'])),
+        listName || clean(pick(r, ['Orphans List Name', 'List'])),
         clean(pick(r, ['Organization'])),
         Number.parseInt(pick(r, ['Orphan ID']), 10) || null,
         sponsorCode,
@@ -266,11 +280,15 @@ export async function importOrphans(rows) {
              orphan_id_number = COALESCE($6, orphan_id_number),
              guardian_id_number = COALESCE($7, guardian_id_number),
              location = COALESCE($8, location), date_of_birth = COALESCE($9, date_of_birth),
-             whatsapp = COALESCE($10, whatsapp), monthly_amount_pkr = $11, status = $12,
-             list_name = $13, partner_org = $14, roster_external_id = $15,
-             roster_sponsor_code = $16
+             whatsapp = COALESCE($10, whatsapp),
+             monthly_amount_pkr = CASE WHEN $17::boolean THEN $11 ELSE monthly_amount_pkr END,
+             status = CASE WHEN $18::boolean THEN $12 ELSE status END,
+             list_name = CASE WHEN $19::boolean THEN $13 ELSE list_name END,
+             partner_org = CASE WHEN $20::boolean THEN $14 ELSE partner_org END,
+             roster_external_id = CASE WHEN $21::boolean THEN $15 ELSE roster_external_id END,
+             roster_sponsor_code = CASE WHEN $18::boolean THEN $16 ELSE roster_sponsor_code END
            WHERE code = $1`,
-          values,
+          [...values, hasMonthly, hasSponsor, hasList, hasOrg, hasExternal],
         );
         updated += 1;
       } else {
@@ -279,10 +297,14 @@ export async function importOrphans(rows) {
              code, name_ar, name_en, guardian_name_ar, guardian_name_en, orphan_id_number,
              guardian_id_number, location, date_of_birth, whatsapp, monthly_amount_pkr, status,
              list_name, partner_org, roster_external_id, roster_sponsor_code, record_kind
-           ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,'orphan')`,
-          values,
+           ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)`,
+          [...values, recordKind],
         );
         created += 1;
+      }
+      const list = values[12];
+      if (list) {
+        await client.query('INSERT INTO orphan_lists (kind, name) VALUES ($1, $2) ON CONFLICT DO NOTHING', [recordKind, list]);
       }
     }
   });

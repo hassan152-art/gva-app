@@ -287,3 +287,67 @@ export function downloadCsv(filename: string, rows: (string | number | null | un
   a.click();
   URL.revokeObjectURL(url);
 }
+
+// ---------------------------------------------------------------------------
+// Orphan Table (one row per child: sponsor, organization, money)
+// ---------------------------------------------------------------------------
+export type OrphanTableRow = {
+  id: string;
+  code: string | null;
+  externalId: number | null;
+  nameEn: string | null;
+  nameAr: string | null;
+  guardianNameEn: string | null;
+  guardianNameAr: string | null;
+  orphanIdNumber: string | null;
+  guardianIdNumber: string | null;
+  dateOfBirth: string | null;
+  age: number | null;
+  sex: string | null;
+  location: string | null;
+  whatsapp: string | null;
+  photoUrl: string | null;
+  listName: string | null;
+  monthlyAmountPkr: number | null;
+  organization: { id: string | null; name: string; type: string | null; phone: string | null; email: string | null; address: string | null } | null;
+  sponsor: { code: string; name: string | null; phone: string | null; email: string | null; area: string | null; since: string | null; status: string | null } | null;
+  money: {
+    month: { state: 'paid' | 'partial' | 'unpaid' | 'none'; netPkr: number | null; paidPkr: number };
+    balancePkr: number;
+    balanceUsd: number;
+    monthsBehind: number;
+    paidThisYearPkr: number;
+    lastPaidAt: string | null;
+  };
+  lastReceived: { period: string; receivedOn: string | null; amount: number | null; currency: string } | null;
+  orphanLogin: { pinSetAt: string | null } | null;
+};
+
+export type OrphanTableResponse = {
+  year: number;
+  month: number;
+  monthLabel: string;
+  page: number;
+  pageSize: number;
+  total: number;
+  pages: number;
+  rows: OrphanTableRow[];
+};
+
+export function getOrphanTable(params: {
+  year: number;
+  month: number;
+  list?: string;
+  q?: string;
+  status?: string;
+  page?: number;
+  pageSize?: number;
+}): Promise<OrphanTableResponse> {
+  const qs = new URLSearchParams({ year: String(params.year), month: String(params.month) });
+  if (params.list) qs.set('list', params.list);
+  if (params.q) qs.set('q', params.q);
+  if (params.status) qs.set('status', params.status);
+  qs.set('page', String(params.page ?? 1));
+  qs.set('pageSize', String(params.pageSize ?? 50));
+  return apiRequest(`/admin/kafalat/orphan-table?${qs}`);
+}

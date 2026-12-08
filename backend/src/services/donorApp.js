@@ -578,6 +578,7 @@ async function ticketCounts(userId) {
 function ticketDto(t) {
   return {
     id: String(t.id),
+    from: t.user_role === 'orphan' ? 'orphan' : 'donor',
     ticketNo: t.ticket_no,
     category: t.category,
     subject: t.subject,
@@ -594,7 +595,7 @@ function ticketDto(t) {
 
 const TICKET_SELECT = `
   SELECT t.*, o.code AS child_code, u.full_name AS donor_name, u.email AS donor_email, u.phone AS donor_phone,
-         u.sponsor_code AS donor_sponsor_code,
+         u.sponsor_code AS donor_sponsor_code, u.role AS user_role,
          lm.body AS last_body, lm.author_role AS last_role, lm.created_at AS last_at,
          (SELECT count(*)::int FROM ticket_messages m WHERE m.ticket_id = t.id) AS message_count
     FROM support_tickets t
@@ -602,9 +603,12 @@ const TICKET_SELECT = `
     LEFT JOIN orphans o ON o.id = t.orphan_id
     LEFT JOIN LATERAL (SELECT body, author_role, created_at FROM ticket_messages m WHERE m.ticket_id = t.id ORDER BY m.created_at DESC LIMIT 1) lm ON true`;
 
-export async function listTickets({ userId = null, status = null }) {
+export async function listTickets({ userId = null, status = null, from = null }) {
   const params = [userId];
   let where = 'WHERE ($1::bigint IS NULL OR t.user_id = $1)';
+  // Admin filter: complaints from donors or from orphans.
+  if (from === 'orphan') where += " AND u.role = 'orphan'";
+  else if (from === 'donor') where += " AND u.role <> 'orphan'";
   if (status === 'pending') where += " AND t.status IN ('open', 'in_progress')";
   else if (status === 'resolved') where += " AND t.status IN ('resolved', 'closed')";
   const rows = await query(`${TICKET_SELECT} ${where} ORDER BY t.updated_at DESC LIMIT 200`, params);
@@ -625,6 +629,7 @@ export async function getTicket(id, userId = null) {
       id: String(m.id),
       role: m.author_role,
       author: m.author_role === 'admin' ? 'Support team' : m.full_name,
+      // donor | orphan | admin | gaza_team
       body: m.body,
       attachmentUrl: m.attachment_url,
       createdAt: iso(m.created_at),
@@ -632,13 +637,15 @@ export async function getTicket(id, userId = null) {
   };
 }
 
-export async function createTicket(userId, body, attachmentUrl) {
+export async function createTicket(userId, body, attachmentUrl, authorRole = 'donor') {
   const subject = clean(body.subject);
   const message = clean(body.message);
   if (!subject) throw fail(422, 'Write a short title for your complaint');
   if (!message) throw fail(422, 'Describe the problem');
   const category = TICKET_CATEGORIES.includes(body.category) ? body.category : 'other';
-  const orphanId = Number.parseInt(String(body.orphanId || ''), 10);
+  // An orphan's complaint is always about themselves.
+  const own = authorRole === 'orphan' ? await queryOne('SELECT orphan_id FROM users WHERE id = $1', [userId]) : null;
+  const orphanId = own?.orphan_id ? Number(own.orphan_id) : Number.parseInt(String(body.orphanId || ''), 10);
   const id = await withTransaction(async (c) => {
     const { rows: [{ n }] } = await c.query("SELECT nextval('support_ticket_no_seq') AS n");
     const { rows: [t] } = await c.query(
@@ -646,8 +653,8 @@ export async function createTicket(userId, body, attachmentUrl) {
       [`TKT-${n}`, userId, category, subject, Number.isFinite(orphanId) ? orphanId : null],
     );
     await c.query(
-      `INSERT INTO ticket_messages (ticket_id, author_user_id, author_role, body, attachment_url) VALUES ($1,$2,'donor',$3,$4)`,
-      [t.id, userId, message, attachmentUrl || null],
+      `INSERT INTO ticket_messages (ticket_id, author_user_id, author_role, body, attachment_url) VALUES ($1,$2,$3,$4,$5)`,
+      [t.id, userId, authorRole, message, attachmentUrl || null],
     );
     return t.id;
   });
@@ -659,7 +666,7 @@ export async function replyTicket(id, { userId, role, body, attachmentUrl, statu
   const text = clean(body);
   if (!text && !attachmentUrl) throw fail(422, 'Write a reply');
   const t = await queryOne('SELECT * FROM support_tickets WHERE id = $1', [id]);
-  if (!t || (role === 'donor' && String(t.user_id) !== String(userId))) throw fail(404, 'Ticket not found');
+  if (!t || (role !== 'admin' && String(t.user_id) !== String(userId))) throw fail(404, 'Ticket not found');
   const next =
     role === 'admin'
       ? ['open', 'in_progress', 'resolved', 'closed'].includes(status) ? status : t.status === 'open' ? 'in_progress' : t.status
@@ -675,7 +682,7 @@ export async function replyTicket(id, { userId, role, body, attachmentUrl, statu
       [next, id],
     );
   });
-  return getTicket(id, role === 'donor' ? userId : null);
+  return getTicket(id, role === 'admin' ? null : userId);
 }
 
 export async function setTicketStatus(id, status) {

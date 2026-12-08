@@ -114,7 +114,9 @@ export type TicketSummary = {
   createdAt: string;
   updatedAt: string | null;
   resolvedAt: string | null;
-  lastMessage: { body: string; role: 'donor' | 'admin'; at: string } | null;
+  lastMessage: { body: string; role: 'donor' | 'admin' | 'orphan'; at: string } | null;
+  /** Who raised it: a donor or an orphan / guardian. */
+  from?: 'donor' | 'orphan';
   messages: number;
   child: { id: string; code: string | null } | null;
   donor: { name: string | null; email: string | null; phone: string | null; sponsorCode: string | null };
@@ -177,9 +179,9 @@ export const donorAppApi = {
     apiRequest<{ message: string }>(`${BASE}/requests/${encodeURIComponent(id)}/reject`, jsonInit('POST', { note })),
 
   // Tickets
-  listTickets: (status?: 'pending' | 'resolved' | null) =>
+  listTickets: (status?: 'pending' | 'resolved' | null, from?: 'donor' | 'orphan' | null) =>
     apiRequest<{ counts: TicketCounts; tickets: TicketSummary[] }>(
-      `${BASE}/tickets${qs({ status: status ?? undefined })}`,
+      `${BASE}/tickets${qs({ status: status ?? undefined, from: from ?? undefined })}`,
     ),
   getTicket: (id: string) => apiRequest<TicketDetail>(`${BASE}/tickets/${encodeURIComponent(id)}`),
   replyTicket: (id: string, input: { body: string; status?: TicketStatus; attachment?: File | null }) => {

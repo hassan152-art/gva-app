@@ -566,6 +566,17 @@ function MonthOverview({
           </button>
         </div>
       ) : null}
+      {data.notInvoicedSkipped && data.notInvoicedSkipped.sponsorNotStartedYet + data.notInvoicedSkipped.noRealSponsor > 0 ? (
+        <p className="-mt-2 text-xs text-gva-muted">
+          Not invoiced on purpose for {data.monthLabel}:{' '}
+          {data.notInvoicedSkipped.sponsorNotStartedYet
+            ? `${data.notInvoicedSkipped.sponsorNotStartedYet} whose sponsor started after this month`
+            : ''}
+          {data.notInvoicedSkipped.sponsorNotStartedYet && data.notInvoicedSkipped.noRealSponsor ? ' · ' : ''}
+          {data.notInvoicedSkipped.noRealSponsor ? `${data.notInvoicedSkipped.noRealSponsor} marked "No sponsor" / N/A` : ''}.
+          Each month's invoices are also created automatically on the 1st.
+        </p>
+      ) : null}
 
       <section className="rounded-[var(--radius-card)] border border-gva-hairline bg-gva-surface">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-gva-hairline px-4 py-3">

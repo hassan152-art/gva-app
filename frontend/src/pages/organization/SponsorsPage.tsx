@@ -90,6 +90,7 @@ export function SponsorsPage() {
         <thead className="border-b border-gva-hairline bg-gva-canvas/80 text-xs font-bold uppercase tracking-wide text-gva-muted">
           <tr>
             <th className="px-4 py-3">Name</th>
+            <th className="px-4 py-3">Role</th>
             <th className="px-4 py-3">Email</th>
             <th className="hidden px-4 py-3 sm:table-cell">Phone</th>
             <th className="px-4 py-3 text-right">Actions</th>
@@ -97,10 +98,10 @@ export function SponsorsPage() {
         </thead>
         <tbody>
           {loading ? (
-            <AdminTableSkeletonRows columns={4} />
+            <AdminTableSkeletonRows columns={5} />
           ) : rows.length === 0 ? (
             <tr>
-              <td colSpan={4} className="px-4 py-8 text-center text-gva-muted">
+              <td colSpan={5} className="px-4 py-8 text-center text-gva-muted">
                 No app users found
               </td>
             </tr>
@@ -108,6 +109,11 @@ export function SponsorsPage() {
             rows.map((row) => (
               <tr key={row.id} className="border-b border-gva-hairline/70 last:border-0">
                 <td className="px-4 py-3 font-semibold text-gva-ink">{row.fullName}</td>
+                <td className="px-4 py-3">
+                  <span className={row.role === 'gaza_team' ? 'rounded-full bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-800' : row.role === 'admin' ? 'rounded-full bg-sky-50 px-2 py-0.5 text-xs font-semibold text-sky-700' : 'rounded-full bg-gva-tint px-2 py-0.5 text-xs font-semibold text-gva-green-deep'}>
+                    {row.role === 'gaza_team' ? 'Gaza Team' : row.role === 'admin' ? 'Admin' : 'Donor'}
+                  </span>
+                </td>
                 <td className="px-4 py-3 text-gva-ink-2">{row.email}</td>
                 <td className="hidden px-4 py-3 text-gva-muted sm:table-cell"><WhatsAppPhone phone={row.phone} /></td>
                 <td className="px-4 py-3">

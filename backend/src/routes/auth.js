@@ -56,11 +56,46 @@ router.post(
     }
     const row = await queryOne('SELECT * FROM users WHERE email = $1', [String(email).trim().toLowerCase()]);
     // Same message for unknown email and wrong password — do not leak which.
-    if (!row || !(await bcrypt.compare(password, row.password_hash))) {
+    // Orphan logins only work with code + PIN (that route limits wrong attempts).
+    if (!row || row.role === 'orphan' || !(await bcrypt.compare(password, row.password_hash))) {
       return res.status(401).json({ error: 'Incorrect email or password' });
     }
     res.json({ token: signToken(row), user: userDto(row) });
   })
+);
+
+/**
+ * Orphan login: orphan code (OR740, "or 740") + the 6-digit PIN the admin gave.
+ * Five wrong PINs for a code lock that code for 15 minutes.
+ */
+const pinFails = new Map(); // code -> { n, until }
+const normCode = (c) => String(c || '').toUpperCase().replace(/[\s_-]+/g, '');
+
+router.post(
+  '/orphan-login',
+  asyncRoute(async (req, res) => {
+    const code = normCode(req.body?.code);
+    const pin = String(req.body?.pin || '').replace(/\D/g, '');
+    if (!code || pin.length < 4) return res.status(422).json({ error: 'Enter your orphan code and PIN' });
+    const f = pinFails.get(code);
+    if (f && f.until > Date.now()) {
+      const mins = Math.ceil((f.until - Date.now()) / 60000);
+      return res.status(429).json({ error: `Too many wrong PINs. Try again in ${mins} minute${mins === 1 ? '' : 's'}.` });
+    }
+    const row = await queryOne(
+      `SELECT u.* FROM users u JOIN orphans o ON o.id = u.orphan_id
+        WHERE u.role = 'orphan' AND upper(regexp_replace(o.code, '[\\s_-]+', '', 'g')) = $1`,
+      [code],
+    );
+    if (!row || !(await bcrypt.compare(pin, row.password_hash))) {
+      // Count again from zero once an earlier 15-minute lock has run out.
+      const n = (f?.until && f.until <= Date.now() ? 0 : f?.n || 0) + 1;
+      pinFails.set(code, { n, until: n >= 5 ? Date.now() + 15 * 60 * 1000 : 0 });
+      return res.status(401).json({ error: 'Incorrect orphan code or PIN' });
+    }
+    pinFails.delete(code);
+    res.json({ token: signToken(row), user: userDto(row) });
+  }),
 );
 
 /** GET /auth/me */

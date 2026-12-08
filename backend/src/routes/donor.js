@@ -34,6 +34,7 @@ import {
   publicOrphans,
   replyTicket,
 } from '../services/donorApp.js';
+import { ensureMonthlyInvoices } from '../services/invoices.js';
 
 const router = Router();
 const int = (v, d) => {
@@ -80,8 +81,14 @@ router.get(
   }),
 );
 
-router.get('/me', requireAuth, asyncRoute(async (req, res) => res.json(await donorOverview(req.user.id))));
-router.get('/ledger', requireAuth, asyncRoute(async (req, res) => res.json(await donorLedger(req.user.id))));
+router.get('/me', requireAuth, asyncRoute(async (req, res) => {
+  await ensureMonthlyInvoices();
+  res.json(await donorOverview(req.user.id));
+}));
+router.get('/ledger', requireAuth, asyncRoute(async (req, res) => {
+  await ensureMonthlyInvoices();
+  res.json(await donorLedger(req.user.id));
+}));
 router.get('/requests', requireAuth, asyncRoute(async (req, res) => res.json({ requests: await myRequests(req.user.id) })));
 
 router.post(
@@ -113,7 +120,7 @@ router.post(
   singleFile('attachment'),
   asyncRoute(async (req, res) => {
     const url = await storeUpload(req);
-    const ticket = await createTicket(req.user.id, req.body || {}, url);
+    const ticket = await createTicket(req.user.id, req.body || {}, url, req.user.role === 'orphan' ? 'orphan' : 'donor');
     res.status(201).json({ ticket, message: `Complaint ${ticket.ticketNo} registered. Our team will reply soon.` });
   }),
 );
@@ -131,7 +138,7 @@ router.post(
   asyncRoute(async (req, res) => {
     const url = await storeUpload(req);
     res.json(
-      await replyTicket(int(req.params.id, 0), { userId: req.user.id, role: 'donor', body: req.body?.body, attachmentUrl: url }),
+      await replyTicket(int(req.params.id, 0), { userId: req.user.id, role: req.user.role === 'orphan' ? 'orphan' : 'donor', body: req.body?.body, attachmentUrl: url }),
     );
   }),
 );

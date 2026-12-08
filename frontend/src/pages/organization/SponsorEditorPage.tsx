@@ -27,7 +27,7 @@ export function SponsorEditorPage() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
-  const [form, setForm] = useState({ fullName: '', email: '', phone: '', status: 'active' });
+  const [form, setForm] = useState({ fullName: '', email: '', phone: '', role: 'sponsor' });
 
   const load = useCallback(async () => {
     if (isNew) return;
@@ -38,7 +38,7 @@ export function SponsorEditorPage() {
         fullName: res.sponsor.fullName,
         email: res.sponsor.email,
         phone: res.sponsor.phone ?? '',
-        status: 'active',
+        role: res.sponsor.role || 'sponsor',
       });
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not load sponsor');
@@ -71,6 +71,7 @@ export function SponsorEditorPage() {
           fullName: form.fullName.trim(),
           email: form.email.trim(),
           phone: form.phone.trim() || undefined,
+          role: form.role,
         });
         setMessage(`Created. Temp password: ${res.tempPassword}`);
         window.setTimeout(() => navigate(listPath), 1200);
@@ -79,6 +80,7 @@ export function SponsorEditorPage() {
           fullName: form.fullName.trim(),
           email: form.email.trim(),
           phone: form.phone.trim(),
+          role: form.role,
         });
         navigate(listPath);
       }
@@ -123,7 +125,7 @@ export function SponsorEditorPage() {
           <FormGrid cols={3}>
             <div>
               <FieldLabel htmlFor="fullName" required>
-                Sponsor name
+                Full name
               </FieldLabel>
               <Input
                 id="fullName"
@@ -134,16 +136,24 @@ export function SponsorEditorPage() {
               />
             </div>
             <div>
-              <FieldLabel htmlFor="status">Status</FieldLabel>
+              <FieldLabel htmlFor="role">Role</FieldLabel>
               <select
-                id="status"
-                value={form.status}
-                onChange={(e) => setForm((f) => ({ ...f, status: e.target.value }))}
+                id="role"
+                value={form.role}
+                onChange={(e) => setForm((f) => ({ ...f, role: e.target.value }))}
                 className="h-12 w-full rounded-lg border border-gva-hairline bg-gva-canvas/80 px-3 text-sm"
               >
-                <option value="active">Active</option>
-                <option value="inactive">Inactive</option>
+                <option value="sponsor">Donor (mobile app)</option>
+                <option value="gaza_team">Gaza Team (uploads receiving proof)</option>
+                <option value="admin">Admin (this portal)</option>
               </select>
+              <p className="mt-1 text-xs text-gva-muted">
+                {form.role === 'gaza_team'
+                  ? 'Signs in to the mobile app with this email and sees only the Gaza handover screens.'
+                  : form.role === 'admin'
+                    ? 'Full access to this admin portal.'
+                    : 'Donor account for the mobile app.'}
+              </p>
             </div>
           </FormGrid>
 

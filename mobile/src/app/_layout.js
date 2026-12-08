@@ -19,7 +19,17 @@ import { InAppNotificationProvider } from '../hooks/useInAppNotifications';
 import { hasAfterLogin, setAfterLogin, takeAfterLogin } from '../lib/donorApp';
 
 /** Screens anyone can open without an account. */
-const PUBLIC_ROUTES = new Set(['', 'index', 'orphans', 'orphan', 'welcome', 'sign-in', 'sign-up', 'invoice']);
+const PUBLIC_ROUTES = new Set(['', 'index', 'orphans', 'orphan', 'welcome', 'sign-in', 'sign-up', 'orphan-sign-in', 'invoice']);
+
+/**
+ * Orphans and the Gaza team use the same app but only see their own pages.
+ * home = where they land; allowed = the first URL segments they may open.
+ */
+const ROLE_HOME = {
+  orphan: { home: '/my-payments', allowed: new Set(['my-payments', 'tickets']) },
+  gaza_team: { home: '/gaza', allowed: new Set(['gaza']) },
+};
+const STAFF_ONLY = new Set(['my-payments', 'gaza']);
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
@@ -28,7 +38,7 @@ SplashScreen.preventAutoHideAsync().catch(() => {});
  * to a donor asks them to sign in and then comes back to where they were.
  */
 function AuthGate() {
-  const { signedIn, restoring } = useAuth();
+  const { signedIn, restoring, user } = useAuth();
   const segments = useSegments();
   const pathname = usePathname();
   const router = useRouter();
@@ -37,14 +47,23 @@ function AuthGate() {
     if (restoring) return;
     // Skip route groups like (tabs): they are folders, not part of the URL.
     const first = segments.find((s) => !s.startsWith('(')) || '';
-    const inAuthGroup = first === 'welcome' || first === 'sign-in' || first === 'sign-up';
+    const inAuthGroup = first === 'welcome' || first === 'sign-in' || first === 'sign-up' || first === 'orphan-sign-in';
+    const special = signedIn ? ROLE_HOME[user?.role] : null;
     if (!signedIn && !PUBLIC_ROUTES.has(first)) {
       if (!hasAfterLogin()) setAfterLogin(pathname);
       router.replace('/sign-in');
+    } else if (special) {
+      // orphan / Gaza team: always inside their own pages
+      if (!special.allowed.has(first)) {
+        takeAfterLogin();
+        router.replace(special.home);
+      }
     } else if (signedIn && inAuthGroup) {
       router.replace(takeAfterLogin() || '/');
+    } else if (signedIn && user?.role !== 'admin' && STAFF_ONLY.has(first)) {
+      router.replace('/');
     }
-  }, [signedIn, restoring, segments, pathname, router]);
+  }, [signedIn, restoring, segments, pathname, router, user?.role]);
 
   return null;
 }
@@ -93,6 +112,9 @@ function RootNavigation() {
                 <Stack.Screen name="welcome" options={{ animation: 'fade' }} />
                 <Stack.Screen name="sign-in" options={{ animation: 'none' }} />
                 <Stack.Screen name="sign-up" />
+                <Stack.Screen name="orphan-sign-in" options={{ animation: 'slide_from_right' }} />
+                <Stack.Screen name="my-payments" options={{ animation: 'fade' }} />
+                <Stack.Screen name="gaza" options={{ animation: 'fade' }} />
                 {/* The five bottom tabs share one persistent bar (app/(tabs)/_layout.js). */}
                 <Stack.Screen name="(tabs)" options={{ animation: 'none' }} />
                 <Stack.Screen name="sponsor" />

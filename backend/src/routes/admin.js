@@ -1,9 +1,11 @@
 import { Router } from 'express';
 import bcrypt from 'bcryptjs';
 import multer from 'multer';
-import { randomBytes } from 'node:crypto';
+import { randomBytes, randomInt } from 'node:crypto';
 import { extname } from 'node:path';
-import { query, queryOne } from '../db/index.js';
+import { query, queryOne, withTransaction } from '../db/index.js';
+import { ensureOrphanList } from '../lib/orphanLists.js';
+import { listDisbursements } from '../services/disbursements.js';
 import { requireAuth, asyncRoute } from '../lib/auth.js';
 import { requireAdmin } from '../lib/requireAdmin.js';
 import { orphanProfileDto } from '../lib/orphanProfileDto.js';
@@ -121,7 +123,7 @@ router.get(
     const rows = await query(
       `SELECT id, full_name, email, phone, role, created_at
          FROM users
-        WHERE role IN ('sponsor', 'admin')
+        WHERE role IN ('sponsor', 'admin', 'gaza_team')
           AND ($1::text IS NULL OR full_name ILIKE $1 OR email ILIKE $1)
         ORDER BY full_name
         LIMIT 200`,
@@ -145,7 +147,7 @@ router.post(
     if (!EMAIL_RE.test(normalised)) {
       return res.status(422).json({ error: 'Enter a valid email address' });
     }
-    const nextRole = role === 'admin' ? 'admin' : 'sponsor';
+    const nextRole = role === 'admin' || role === 'gaza_team' ? role : 'sponsor';
     const existing = await queryOne('SELECT id FROM users WHERE email = $1', [normalised]);
     if (existing) return res.status(409).json({ error: 'Email already in use' });
 
@@ -184,10 +186,16 @@ router.patch(
       if (clash) return res.status(409).json({ error: 'Email already in use' });
     }
 
+    // Role can move between sponsor / admin / Gaza team (never to orphan — that login comes from the child).
+    const { role } = req.body || {};
+    const nextRole = ['sponsor', 'admin', 'gaza_team'].includes(role) && current.role !== 'orphan' ? role : current.role;
+    if (id === req.user.id && nextRole !== 'admin') {
+      return res.status(422).json({ error: 'You cannot remove your own admin access' });
+    }
     const row = await queryOne(
-      `UPDATE users SET full_name = $1, email = $2, phone = $3, avatar_initial = $4
+      `UPDATE users SET full_name = $1, email = $2, phone = $3, avatar_initial = $4, role = $6
        WHERE id = $5 RETURNING id, full_name, email, phone, role, created_at`,
-      [name, normalised, phone !== undefined ? String(phone).trim() : current.phone, name.charAt(0).toUpperCase(), id],
+      [name, normalised, phone !== undefined ? String(phone).trim() : current.phone, name.charAt(0).toUpperCase(), id, nextRole],
     );
     res.json({ sponsor: sponsorRow(row), message: 'Sponsor updated' });
   }),
@@ -240,25 +248,74 @@ router.get(
 );
 
 /**
- * GET /admin/orphan-lists?kind=orphan|student — the old portal's "Orphans List Name"
- * groups with counts: { lists: [{ name, total, sponsored }] }. name null = no list.
+ * GET /admin/orphan-lists?kind=orphan|student — the old portal's lists
+ * (List 1, List 2 …) with counts: { lists: [{ id, name, total, sponsored }] }.
+ * Empty lists are included; name null = children with no list.
  */
 router.get(
   '/orphan-lists',
   asyncRoute(async (req, res) => {
     const kind = req.query.kind === 'student' ? 'student' : 'orphan';
     const rows = await query(
-      `SELECT name, total, sponsored FROM (
-         SELECT NULLIF(trim(list_name), '') AS name, count(*)::int AS total,
+      `WITH counts AS (
+         SELECT lower(NULLIF(trim(list_name), '')) AS key, min(trim(list_name)) AS name, count(*)::int AS total,
                 count(*) FILTER (WHERE (status = 'sponsored' OR roster_sponsor_code IS NOT NULL OR EXISTS (SELECT 1 FROM sponsorships s WHERE s.orphan_id = orphans.id AND s.status = 'active')))::int AS sponsored
            FROM orphans WHERE record_kind = $1
           GROUP BY 1
-       ) g
-       ORDER BY name IS NULL, regexp_replace(name, '\\d', '', 'g'),
-                NULLIF(regexp_replace(name, '\\D', '', 'g'), '')::numeric NULLS FIRST, name`,
+       )
+       SELECT l.id::text AS id, COALESCE(l.name, c.name) AS name, COALESCE(c.total, 0) AS total, COALESCE(c.sponsored, 0) AS sponsored
+         FROM counts c
+         FULL JOIN (SELECT * FROM orphan_lists WHERE kind = $1) l ON lower(l.name) = c.key
+        ORDER BY COALESCE(l.name, c.name) IS NULL, regexp_replace(COALESCE(l.name, c.name), '\\d', '', 'g'),
+                 NULLIF(regexp_replace(COALESCE(l.name, c.name), '\\D', '', 'g'), '')::numeric NULLS FIRST, COALESCE(l.name, c.name)`,
       [kind],
     );
     res.json({ lists: rows });
+  }),
+);
+
+/** POST /admin/orphan-lists { name, kind } — a new, empty list. */
+router.post(
+  '/orphan-lists',
+  asyncRoute(async (req, res) => {
+    const kind = req.body?.kind === 'student' ? 'student' : 'orphan';
+    const name = String(req.body?.name || '').replace(/\s+/g, ' ').trim();
+    if (!name) return res.status(422).json({ error: 'Give the list a name, for example "List 12"' });
+    const dupe = await queryOne('SELECT id FROM orphan_lists WHERE kind = $1 AND lower(name) = lower($2)', [kind, name]);
+    if (dupe) return res.status(409).json({ error: `"${name}" already exists` });
+    const row = await queryOne('INSERT INTO orphan_lists (kind, name) VALUES ($1, $2) RETURNING id::text, name', [kind, name]);
+    res.status(201).json({ list: { ...row, total: 0, sponsored: 0 } });
+  }),
+);
+
+/** PATCH /admin/orphan-lists/:id { name } — rename; the children move with it. */
+router.patch(
+  '/orphan-lists/:id',
+  asyncRoute(async (req, res) => {
+    const list = await queryOne('SELECT * FROM orphan_lists WHERE id = $1', [req.params.id]);
+    if (!list) return res.status(404).json({ error: 'List not found' });
+    const name = String(req.body?.name || '').replace(/\s+/g, ' ').trim();
+    if (!name) return res.status(422).json({ error: 'Name is required' });
+    const dupe = await queryOne('SELECT id FROM orphan_lists WHERE kind = $1 AND lower(name) = lower($2) AND id <> $3', [list.kind, name, list.id]);
+    if (dupe) return res.status(409).json({ error: `"${name}" already exists` });
+    await withTransaction(async (client) => {
+      await client.query('UPDATE orphan_lists SET name = $1 WHERE id = $2', [name, list.id]);
+      await client.query('UPDATE orphans SET list_name = $1 WHERE record_kind = $2 AND lower(trim(list_name)) = lower($3)', [name, list.kind, list.name]);
+    });
+    res.json({ ok: true, message: `Renamed to ${name}` });
+  }),
+);
+
+/** DELETE /admin/orphan-lists/:id — only an empty list. */
+router.delete(
+  '/orphan-lists/:id',
+  asyncRoute(async (req, res) => {
+    const list = await queryOne('SELECT * FROM orphan_lists WHERE id = $1', [req.params.id]);
+    if (!list) return res.status(404).json({ error: 'List not found' });
+    const used = await queryOne('SELECT count(*)::int AS n FROM orphans WHERE record_kind = $1 AND lower(trim(list_name)) = lower($2)', [list.kind, list.name]);
+    if (used.n) return res.status(409).json({ error: `${list.name} still has ${used.n} children. Move them to another list first.` });
+    await query('DELETE FROM orphan_lists WHERE id = $1', [list.id]);
+    res.json({ ok: true });
   }),
 );
 
@@ -452,6 +509,55 @@ router.get(
   }),
 );
 
+/** GET /admin/orphans/:id/disbursements — receiving proofs uploaded by the Gaza team. */
+router.get(
+  '/orphans/:id/disbursements',
+  asyncRoute(async (req, res) => {
+    res.json({ disbursements: await listDisbursements({ orphanId: Number.parseInt(req.params.id, 10) }) });
+  }),
+);
+
+/**
+ * POST /admin/orphans/:id/login-pin — give the child (or guardian) app access:
+ * creates or resets the orphan login and returns a new 6-digit PIN once.
+ * They sign in with the orphan code + this PIN.
+ */
+router.post(
+  '/orphans/:id/login-pin',
+  asyncRoute(async (req, res) => {
+    const o = await queryOne("SELECT * FROM orphans WHERE id = $1 AND record_kind = 'orphan'", [req.params.id]);
+    if (!o) return res.status(404).json({ error: 'Child not found' });
+    if (!o.code) return res.status(422).json({ error: 'Give the child a code first (e.g. OR740)' });
+    const pin = String(randomInt(0, 1_000_000)).padStart(6, '0');
+    const hash = await bcrypt.hash(pin, 10);
+    const name = o.name_en || o.name_ar || o.code;
+    const existing = await queryOne("SELECT id FROM users WHERE orphan_id = $1 AND role = 'orphan'", [o.id]);
+    if (existing) {
+      await query('UPDATE users SET password_hash = $1, full_name = $2, pin_set_at = now() WHERE id = $3', [hash, name, existing.id]);
+    } else {
+      await query(
+        `INSERT INTO users (full_name, email, phone, password_hash, role, avatar_initial, orphan_id, pin_set_at)
+         VALUES ($1, $2, $3, $4, 'orphan', $5, $6, now())`,
+        [name, `orphan-${o.id}@orphans.gva.local`, o.whatsapp || null, hash, name.charAt(0).toUpperCase(), o.id],
+      );
+    }
+    res.json({
+      code: o.code,
+      pin,
+      message: existing ? `New PIN for ${o.code}. The old PIN no longer works.` : `App access created for ${o.code}`,
+    });
+  }),
+);
+
+/** DELETE /admin/orphans/:id/login — remove the child's app access. */
+router.delete(
+  '/orphans/:id/login',
+  asyncRoute(async (req, res) => {
+    await query("DELETE FROM users WHERE orphan_id = $1 AND role = 'orphan'", [req.params.id]);
+    res.json({ ok: true, message: 'App access removed' });
+  }),
+);
+
 /** POST /admin/orphans */
 router.post(
   '/orphans',
@@ -498,6 +604,7 @@ router.post(
         String(body.partnerOrg ?? '').trim() || null,
       ],
     );
+    await ensureOrphanList(body.listName, kind);
     const rosterCode = String(body.rosterSponsorCode || '').trim();
     if (rosterCode) {
       const sp = await queryOne('SELECT code FROM kafalat_sponsors WHERE upper(code) = upper($1)', [rosterCode]);
@@ -568,6 +675,7 @@ router.patch(
         String(body.partnerOrg ?? '').trim() || null,
       ],
     );
+    if (body.listName !== undefined) await ensureOrphanList(body.listName, row.record_kind);
 
     if (body.rosterSponsorCode !== undefined) {
       const code = String(body.rosterSponsorCode || '').trim();

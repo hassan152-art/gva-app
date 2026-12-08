@@ -14,6 +14,8 @@ import publicRoutes from './routes/public.js';
 import whatsappRoutes from './routes/whatsapp.js';
 import donorRoutes from './routes/donor.js';
 import donorAdminRoutes from './routes/donorAdmin.js';
+import gazaRoutes from './routes/gaza.js';
+import orphanPortalRoutes from './routes/orphanPortal.js';
 import { requireAuth } from './lib/auth.js';
 
 const app = express();
@@ -51,6 +53,8 @@ apiRouter.use('/admin/fop', fopRoutes);
 apiRouter.use('/admin/whatsapp', whatsappRoutes);
 apiRouter.use('/admin/app', donorAdminRoutes);
 apiRouter.use('/app', donorRoutes);
+apiRouter.use('/gaza', gazaRoutes);
+apiRouter.use('/orphan', orphanPortalRoutes);
 apiRouter.use('/admin', adminRoutes);
 apiRouter.get('/me/impact', requireAuth, getImpact);
 

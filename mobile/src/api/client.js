@@ -217,7 +217,7 @@ async function request(path, { method = 'GET', body, signal, formData } = {}) {
     }
   }
 
-  if (res.status === 401 && !path.startsWith('/auth/login') && !path.startsWith('/auth/me')) {
+  if (res.status === 401 && !path.startsWith('/auth/login') && !path.startsWith('/auth/orphan-login') && !path.startsWith('/auth/me')) {
     onUnauthorized();
   }
 
@@ -292,6 +292,23 @@ export const api = {
   ticket: (id) => request(`/app/tickets/${encodeURIComponent(id)}`),
   createTicket: (formData) => request('/app/tickets', { method: 'POST', formData }),
   replyTicket: (id, formData) => request(`/app/tickets/${encodeURIComponent(id)}/messages`, { method: 'POST', formData }),
+
+  /* ---- orphan (code + PIN) ---- */
+  orphanLogin: (code, pin) => request('/auth/orphan-login', { method: 'POST', body: { code, pin } }),
+  orphanStatement: () => request('/orphan/statement'),
+
+  /* ---- Gaza team ---- */
+  gazaChildren: ({ year, month, q, only } = {}) => {
+    const qs = new URLSearchParams();
+    if (year) qs.set('year', String(year));
+    if (month) qs.set('month', String(month));
+    if (q) qs.set('q', q);
+    if (only) qs.set('only', only);
+    return request(`/gaza/children?${qs}`);
+  },
+  gazaProofs: ({ year, month }) => request(`/gaza/disbursements?year=${year}&month=${month}`),
+  gazaUploadProof: (formData) => request('/gaza/disbursements', { method: 'POST', formData }),
+  gazaDeleteProof: (id) => request(`/gaza/disbursements/${encodeURIComponent(id)}`, { method: 'DELETE' }),
 
   /* ---- profile ---- */
   profile: () => request('/profile'),

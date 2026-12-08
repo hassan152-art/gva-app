@@ -27,3 +27,9 @@ export function requireAuth(req, res, next) {
 export const asyncRoute = (fn) => (req, res, next) => {
   Promise.resolve(fn(req, res, next)).catch(next);
 };
+
+/** Allow only these roles (use after requireAuth), e.g. requireRole('gaza_team', 'admin'). */
+export const requireRole = (...roles) => (req, res, next) => {
+  if (!roles.includes(req.user?.role)) return res.status(403).json({ error: 'You do not have access to this page' });
+  return next();
+};

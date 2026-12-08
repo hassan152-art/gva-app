@@ -1,4 +1,4 @@
-import { Download, Eye, ImageUp, Loader2, Pencil, Trash2 } from 'lucide-react';
+import { Download, Eye, FileSpreadsheet, FolderPlus, ImageUp, Loader2, Pencil, Trash2 } from 'lucide-react';
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
@@ -9,8 +9,12 @@ import { AdminListPageLayout } from '@/components/organization/AdminListPageLayo
 import { AdminListPageSkeleton } from '@/components/skeletons/AdminListPageSkeleton';
 import { AdminTableSkeletonRows } from '@/components/skeletons/AdminTableSkeletonRows';
 import { Input } from '@/components/ui/input';
+import { UploadOrphansDialog } from '@/components/organization/UploadOrphansDialog';
 import {
+  createOrphanList,
   deleteAdminOrphan,
+  deleteOrphanList,
+  renameOrphanList,
   listAdminOrphans,
   listOrphanCodes,
   listOrphanLists,
@@ -75,6 +79,7 @@ export function RecordsPage({ kind, title }: RecordsPageProps) {
   const [message, setMessage] = useState<string | null>(null);
   const [uploading, setUploading] = useState<string | null>(null);
   const [exporting, setExporting] = useState(false);
+  const [uploadOpen, setUploadOpen] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
 
   function setParam(key: 'list' | 'status', value: string) {
@@ -220,6 +225,49 @@ export function RecordsPage({ kind, title }: RecordsPageProps) {
     }
   }
 
+  async function newList() {
+    const suggested = `List ${(lists ?? []).filter((l) => l.name).length + 1}`;
+    const name = window.prompt('Name of the new list', suggested)?.trim();
+    if (!name) return;
+    setError(null);
+    try {
+      await createOrphanList(name, kind);
+      await loadLists();
+      setParam('list', name);
+      setMessage(`${name} created. Upload an Excel file or add ${noun} to it.`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not create the list');
+    }
+  }
+
+  async function renameList(l: OrphanListCount) {
+    if (!l.id || !l.name) return;
+    const name = window.prompt('New name for this list', l.name)?.trim();
+    if (!name || name === l.name) return;
+    try {
+      const r = await renameOrphanList(l.id, name);
+      setMessage(r.message);
+      await loadLists();
+      setParam('list', name);
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Rename failed');
+    }
+  }
+
+  async function removeList(l: OrphanListCount) {
+    if (!l.id || !l.name) return;
+    if (!window.confirm(`Delete the empty list "${l.name}"?`)) return;
+    try {
+      await deleteOrphanList(l.id);
+      setMessage(`${l.name} deleted`);
+      setParam('list', '');
+      await loadLists();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Delete failed');
+    }
+  }
+
   async function remove(row: OrphanProfile) {
     const label = row.code || row.nameEn || row.id;
     if (!window.confirm(`Delete ${label}?`)) return;
@@ -238,6 +286,7 @@ export function RecordsPage({ kind, title }: RecordsPageProps) {
   const allSponsored = listRows.reduce((s, l) => s + l.sponsored, 0);
   // Only show the list bar when the data actually has lists.
   const hasLists = listRows.some((l) => l.name);
+  const openList = list && list !== NO_LIST ? listRows.find((l) => l.name === list) : undefined;
   const countsFor = (name: string | null) => listRows.find((l) => l.name === name);
 
   if (!loadedOnce && loading) {
@@ -273,9 +322,39 @@ export function RecordsPage({ kind, title }: RecordsPageProps) {
             onClick={() => setParam('list', l.name ?? NO_LIST)}
           />
         ))}
+        <button
+          type="button"
+          onClick={() => void newList()}
+          className="inline-flex items-center gap-1.5 rounded-lg border border-dashed border-gva-hairline px-3 py-1.5 text-xs font-semibold text-gva-green-deep hover:border-gva-green hover:bg-gva-tint"
+        >
+          <FolderPlus className="h-3.5 w-3.5" /> New list
+        </button>
       </div>
+      {openList?.id ? (
+        <p className="mt-1.5 flex flex-wrap items-center gap-3 px-1 text-xs text-gva-muted">
+          <span>
+            {openList.name}: {openList.total} {noun} · {openList.sponsored} sponsored
+          </span>
+          <button type="button" className="font-semibold text-gva-green-deep hover:underline" onClick={() => void renameList(openList)}>
+            Rename list
+          </button>
+          {openList.total === 0 ? (
+            <button type="button" className="font-semibold text-gva-heart hover:underline" onClick={() => void removeList(openList)}>
+              Delete list
+            </button>
+          ) : null}
+        </p>
+      ) : null}
     </div>
-  ) : null;
+  ) : (
+    <button
+      type="button"
+      onClick={() => void newList()}
+      className="inline-flex items-center gap-1.5 rounded-lg border border-dashed border-gva-hairline px-3 py-1.5 text-xs font-semibold text-gva-green-deep hover:border-gva-green hover:bg-gva-tint"
+    >
+      <FolderPlus className="h-3.5 w-3.5" /> New list
+    </button>
+  );
 
   const filterArea = (
     <>
@@ -296,7 +375,15 @@ export function RecordsPage({ kind, title }: RecordsPageProps) {
         <option value="waiting">Waiting</option>
         <option value="sponsored">Sponsored</option>
       </select>
-      <div className="flex gap-2 sm:ml-auto">
+      <div className="flex flex-wrap gap-2 sm:ml-auto">
+        <button
+          type="button"
+          onClick={() => setUploadOpen(true)}
+          title="Upload children from an Excel sheet into a list"
+          className="inline-flex h-10 flex-1 items-center justify-center gap-2 rounded-lg bg-gva-green px-3 text-sm font-semibold text-white hover:bg-gva-green-deep sm:flex-none"
+        >
+          <FileSpreadsheet className="h-4 w-4" /> Upload Excel
+        </button>
         <button
           type="button"
           disabled={exporting}
@@ -529,6 +616,22 @@ export function RecordsPage({ kind, title }: RecordsPageProps) {
 
   const currentListLabel = list === NO_LIST ? 'No list' : list || 'All lists';
   return (
+    <>
+    {uploadOpen ? (
+      <UploadOrphansDialog
+        kind={kind}
+        lists={listRows}
+        defaultList={list && list !== NO_LIST ? list : ''}
+        onClose={() => setUploadOpen(false)}
+        onDone={(msg, target) => {
+          setUploadOpen(false);
+          setMessage(msg);
+          void loadLists();
+          if (list === target) void load();
+          else setParam('list', target);
+        }}
+      />
+    ) : null}
     <AdminListPageLayout
       title={title}
       subtitle={hasLists ? `Organized by list · ${currentListLabel} · ${total} ${noun}` : `Organization · ${total} ${noun}`}
@@ -539,6 +642,7 @@ export function RecordsPage({ kind, title }: RecordsPageProps) {
       desktopTable={desktopTable}
       mobileCards={mobileCards}
     />
+    </>
   );
 }
 

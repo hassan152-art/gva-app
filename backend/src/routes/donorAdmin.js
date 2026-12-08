@@ -97,7 +97,8 @@ router.get(
   '/tickets',
   asyncRoute(async (req, res) => {
     const status = ['pending', 'resolved'].includes(req.query.status) ? req.query.status : null;
-    res.json(await listTickets({ status }));
+    const from = ['donor', 'orphan'].includes(req.query.from) ? req.query.from : null;
+    res.json(await listTickets({ status, from }));
   }),
 );
 router.get('/tickets/:id', asyncRoute(async (req, res) => res.json(await getTicket(id(req)))));

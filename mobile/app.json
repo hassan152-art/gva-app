@@ -51,6 +51,14 @@
           "resizeMode": "contain",
           "image": "./assets/splash-logo.png"
         }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "The Gaza team takes a photo as proof that a child received their money.",
+          "photosPermission": "Choose a photo of the receiving proof.",
+          "microphonePermission": false
+        }
       ]
     ],
     "experiments": {

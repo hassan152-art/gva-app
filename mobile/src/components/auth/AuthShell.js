@@ -4,12 +4,13 @@
  */
 import { useEffect, useRef } from 'react';
 import { Animated, Easing, KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from 'react-native';
-import { useRouter } from 'expo-router';
+import { usePathname, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, layout, space } from '../../theme/tokens';
 import { Text } from '../Text';
 import { Icon } from '../Icon';
 import { LogoLockup } from '../chrome';
+import { takeAfterLogin } from '../../lib/donorApp';
 
 export function AuthShell({
   children,
@@ -25,6 +26,7 @@ export function AuthShell({
 }) {
   const insets = useSafeAreaInsets();
   const router = useRouter();
+  const pathname = usePathname();
   const entrance = useRef(new Animated.Value(entranceFromSplash ? 0 : 1)).current;
 
   useEffect(() => {
@@ -52,9 +54,12 @@ export function AuthShell({
   };
 
   function goBack() {
+    // Leaving sign-in without signing in: forget where it would have gone next.
+    if (pathname === '/sign-in') takeAfterLogin();
     if (onBack) onBack();
     else if (router.canGoBack()) router.back();
-    else router.replace('/sign-in');
+    // Opened with nothing behind it (e.g. a guest tapped a donor tab): back means home, never the same page again.
+    else router.replace(pathname === '/sign-in' ? '/' : '/sign-in');
   }
 
   const body = (

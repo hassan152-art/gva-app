@@ -152,7 +152,7 @@ export function StatusPill({ status, label, size = 'sm' }) {
   );
 }
 
-/** Child photo with an initials fallback. */
+/** Child photo; the name letters show while it loads and when there is no photo. */
 export function ChildPhoto({ uri: rawUri, name, size = 56, radius = 16, width, height }) {
   const uri = mediaUri(rawUri);
   // Remember which URL failed, so a new photo URL gets a fresh chance to load.
@@ -160,35 +160,46 @@ export function ChildPhoto({ uri: rawUri, name, size = 56, radius = 16, width, h
   const broken = Boolean(uri) && brokenUri === uri;
   const w = width || size;
   const h = height || size;
-  if (uri && !broken) {
-    return (
-      <Image
-        source={{ uri }}
-        style={{ width: w, height: h, borderRadius: radius, backgroundColor: colors.tint }}
-        contentFit="cover"
-        transition={150}
-        onError={() => setBrokenUri(uri)}
-        accessibilityLabel={name}
-      />
-    );
-  }
-  // No photo yet: a soft placeholder with a person silhouette (big cards also
-  // say "Photo coming soon") instead of a solid green block.
   const small = Math.min(w, h) < 90;
-  const iconSize = Math.round(Math.min(w, h) * (small ? 0.5 : 0.34));
+  const hasPhoto = Boolean(uri) && !broken;
+  const letters =
+    String(name || '?')
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((part) => part[0].toUpperCase())
+      .join('') || '?';
+  const letterSize = Math.round(Math.min(w, h) * (small ? 0.36 : 0.26));
   return (
-    <LinearGradient
-      colors={[colors.tint, colors.tintBorder]}
-      style={{ width: w, height: h, borderRadius: radius, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}
-      accessibilityLabel={name}
+    <View
+      style={{ width: w, height: h, borderRadius: radius, overflow: 'hidden' }}
+      accessibilityLabel={hasPhoto ? name : `${name || 'Child'}, photo coming soon`}
     >
-      <Icon name="user" size={iconSize} color={colors.green} strokeWidth={1.6} opacity={0.55} />
-      {small ? null : (
-        <Text variant="caption" color={colors.green} style={[font.semi, { marginTop: 6, opacity: 0.75 }]}>
-          Photo coming soon
+      <LinearGradient
+        colors={[colors.greenLight, colors.greenDeep]}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 1 }}
+        style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}
+      >
+        <Text color="#FFFFFF" style={[font.bold, { fontSize: letterSize, lineHeight: Math.round(letterSize * 1.2) }]}>
+          {letters}
         </Text>
-      )}
-    </LinearGradient>
+        {small || hasPhoto ? null : (
+          <Text variant="caption" color="rgba(255,255,255,0.85)" style={[font.semi, { marginTop: 4 }]}>
+            Photo coming soon
+          </Text>
+        )}
+      </LinearGradient>
+      {hasPhoto ? (
+        <Image
+          source={{ uri }}
+          style={{ position: 'absolute', top: 0, left: 0, width: w, height: h }}
+          contentFit="cover"
+          transition={200}
+          onError={() => setBrokenUri(uri)}
+        />
+      ) : null}
+    </View>
   );
 }
 

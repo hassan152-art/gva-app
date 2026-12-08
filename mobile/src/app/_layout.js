@@ -45,6 +45,11 @@ function AuthGate() {
 
   useEffect(() => {
     if (restoring) return;
+    /** Leave the sign-in screens behind completely, so Back never lands on them again. */
+    const goFresh = (to) => {
+      if (router.canDismiss()) router.dismissAll();
+      router.replace(to);
+    };
     // Skip route groups like (tabs): they are folders, not part of the URL.
     const first = segments.find((s) => !s.startsWith('(')) || '';
     const inAuthGroup = first === 'welcome' || first === 'sign-in' || first === 'sign-up' || first === 'orphan-sign-in';
@@ -56,10 +61,10 @@ function AuthGate() {
       // orphan / Gaza team: always inside their own pages
       if (!special.allowed.has(first)) {
         takeAfterLogin();
-        router.replace(special.home);
+        goFresh(special.home);
       }
     } else if (signedIn && inAuthGroup) {
-      router.replace(takeAfterLogin() || '/');
+      goFresh(takeAfterLogin() || '/');
     } else if (signedIn && user?.role !== 'admin' && STAFF_ONLY.has(first)) {
       router.replace('/');
     }

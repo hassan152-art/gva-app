@@ -96,15 +96,19 @@ export function ChildAvatar({
       />
     );
   }
+  // No photo yet: the first letters of the child's name on the brand green.
   return (
     <span
       className={cn(
-        'flex shrink-0 items-center justify-center bg-gradient-to-br from-gva-green-light to-gva-green-deep font-display font-bold text-white',
+        'flex shrink-0 flex-col items-center justify-center bg-gradient-to-br from-gva-green-light to-gva-green-deep font-display font-bold text-white shadow-sm ring-1 ring-inset ring-white/15',
         dims,
       )}
-      aria-hidden
+      title={`${name} · photo coming soon`}
+      aria-label={`${name} · no photo yet`}
+      role="img"
     >
       {initials}
+      {size === 'xl' ? <span className="mt-1 text-[10px] font-semibold leading-tight text-white/80">Photo coming soon</span> : null}
     </span>
   );
 }

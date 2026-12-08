@@ -131,7 +131,7 @@ export function GazaHandoverPage() {
         ) : (
           data.children.map((ch) => (
             <div key={ch.id} className={cn('flex flex-wrap items-center gap-3 p-3', loading && 'opacity-60')}>
-              <ChildAvatar name={ch.name} photoUrl={ch.photoUrl} size="sm" />
+              <ChildAvatar name={ch.name} photoUrl={ch.photoUrl} size="md" />
               <div className="min-w-[180px] flex-1">
                 <p className="font-semibold text-gva-ink">
                   {ch.name} <span className="font-mono text-xs text-gva-muted">{ch.code}</span>

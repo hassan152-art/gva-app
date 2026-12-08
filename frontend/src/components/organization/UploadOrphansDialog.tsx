@@ -69,7 +69,12 @@ type Props = {
  */
 export function UploadOrphansDialog({ kind, lists, defaultList, onClose, onDone }: Props) {
   const named = lists.filter((l) => l.name).map((l) => l.name as string);
-  const [list, setList] = useState(defaultList && named.includes(defaultList) ? defaultList : (named[named.length - 1] ?? ''));
+  // Without a list open on the page, start on the newest numbered list (List 74, not "SOR CASE").
+  const newest = named
+    .map((n) => ({ n, num: Number(/^list\s*(\d+)$/i.exec(n.trim())?.[1] ?? NaN) }))
+    .filter((x) => Number.isFinite(x.num))
+    .sort((a, b) => b.num - a.num)[0]?.n;
+  const [list, setList] = useState(defaultList && named.includes(defaultList) ? defaultList : (newest ?? named[named.length - 1] ?? ''));
   const [newList, setNewList] = useState('');
   const [file, setFile] = useState<File | null>(null);
   const [rows, setRows] = useState<Cell[][] | null>(null);

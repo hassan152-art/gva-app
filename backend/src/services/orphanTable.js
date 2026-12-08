@@ -81,7 +81,10 @@ export async function orphanTable({ kind = 'orphan', list = '', q = '', status =
   const base = `
       FROM orphans o
       LEFT JOIN kafalat_sponsors ks ON ks.code = o.roster_sponsor_code
-      LEFT JOIN organizations org ON lower(org.name) = lower(trim(o.partner_org))
+      -- one organization per child, even if the same name was saved more than once
+      LEFT JOIN LATERAL (
+        SELECT * FROM organizations x WHERE lower(x.name) = lower(trim(o.partner_org)) ORDER BY x.id LIMIT 1
+      ) org ON true
       LEFT JOIN inv cur ON cur.orphan_id = o.id AND cur.year = $2 AND cur.month = $3
       LEFT JOIN due ON due.orphan_id = o.id
       LEFT JOIN year_paid yp ON yp.orphan_id = o.id

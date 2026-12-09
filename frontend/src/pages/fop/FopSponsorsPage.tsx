@@ -1,4 +1,4 @@
-import { ChevronRight, Download, Search, UserPlus } from 'lucide-react';
+import { CheckCircle2, ChevronRight, Clock3, Download, Search, UserPlus, UserX, Users } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { SponsorDialog } from '@/pages/fop/DonationCollectionPage';
@@ -76,10 +76,10 @@ export function FopSponsorsPage() {
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-24 rounded-2xl" />)}</div>
       ) : (
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <FilterTile active={filter === 'all'} onClick={() => setFilter('all')}><MiniStat label="Total sponsors" value={t.sponsors} sub={`${t.children} children sponsored`} /></FilterTile>
-          <FilterTile active={filter === 'paid'} onClick={() => setFilter('paid')}><MiniStat label={`Fully paid · ${data!.monthLabel}`} value={t.fullyPaid} tone="green" /></FilterTile>
-          <FilterTile active={filter === 'pending'} onClick={() => setFilter('pending')}><MiniStat label={`Pending · ${data!.monthLabel}`} value={t.pending} tone="rose" sub="at least one child unpaid" /></FilterTile>
-          <FilterTile active={filter === 'none'} onClick={() => setFilter('none')}><MiniStat label="No child linked" value={t.noChild} tone="sky" /></FilterTile>
+          <FilterTile active={filter === 'all'} onClick={() => setFilter('all')}><MiniStat icon={Users} label="Total sponsors" value={t.sponsors} sub={`${t.children} children sponsored`} /></FilterTile>
+          <FilterTile active={filter === 'paid'} onClick={() => setFilter('paid')}><MiniStat icon={CheckCircle2} label={`Fully paid · ${data!.monthLabel}`} value={t.fullyPaid} tone="green" /></FilterTile>
+          <FilterTile active={filter === 'pending'} onClick={() => setFilter('pending')}><MiniStat icon={Clock3} label={`Pending · ${data!.monthLabel}`} value={t.pending} tone="rose" sub="at least one child unpaid" /></FilterTile>
+          <FilterTile active={filter === 'none'} onClick={() => setFilter('none')}><MiniStat icon={UserX} label="No child linked" value={t.noChild} tone="sky" /></FilterTile>
         </div>
       )}
 
@@ -203,7 +203,7 @@ export function FopSponsorsPage() {
 
 export function FilterTile({ active, onClick, children }: { active: boolean; onClick: () => void; children: ReactNode }) {
   return (
-    <button type="button" onClick={onClick} aria-pressed={active} className={cn('rounded-2xl text-left transition', active ? 'ring-2 ring-gva-green ring-offset-2' : 'hover:-translate-y-0.5')}>
+    <button type="button" onClick={onClick} aria-pressed={active} className={cn('h-full rounded-2xl text-left transition', active ? 'ring-2 ring-gva-green ring-offset-2 ring-offset-gva-canvas' : 'hover:-translate-y-0.5 hover:shadow-md')}>
       {children}
     </button>
   );

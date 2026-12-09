@@ -48,7 +48,9 @@ export function AppSidebar() {
         style={{ width }}
       >
         <div className="flex shrink-0 items-center justify-between gap-2 px-4 pb-2 pt-[max(1rem,env(safe-area-inset-top))]">
-          <LogoLockup width={150} className="!h-12 w-auto max-w-none" />
+          <span className="rounded-xl bg-white px-2 py-0.5 shadow-sm">
+            <LogoLockup variant="on-white" width={128} className="!h-11 w-auto max-w-none" />
+          </span>
           <button
             type="button"
             onClick={() => setOpenMobile(false)}
@@ -126,14 +128,15 @@ export function AppSidebar() {
     >
       <div
         className={cn(
-          'flex h-14 shrink-0 items-center border-b border-gva-hairline px-4',
+          'flex h-14 shrink-0 items-center border-b border-gva-hairline px-3',
           iconRail && 'justify-center px-0',
         )}
       >
-        <LogoLockup
-          width={showLabels && !iconRail ? 128 : 36}
-          className={iconRail ? 'max-w-[2.25rem]' : undefined}
-        />
+        {showLabels && !iconRail ? (
+          <LogoLockup width={132} className="h-[54px] w-auto" />
+        ) : (
+          <img src="/logo-mark.png" alt="Gaza Virtual Adoption" width={34} height={34} className="h-[34px] w-[34px] object-contain" />
+        )}
       </div>
 
       {showLabels && !iconRail ? (

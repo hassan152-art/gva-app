@@ -21,7 +21,6 @@ import { getNavItems } from '@/lib/navConfig';
 import { WhatsAppConnectButton } from '@/components/WhatsAppConnect';
 import { useTheme } from '@/lib/theme';
 import { Moon, Sun } from 'lucide-react';
-import { LogoLockup } from '@/components/LogoLockup';
 import { NotificationsBell } from '@/components/NotificationsBell';
 import { ProfileMenu } from '@/components/ProfileMenu';
 import { ShellSearchBar } from '@/components/QuickSearchField';
@@ -156,7 +155,7 @@ export function HeaderBar({ title = 'Home' }: HeaderBarProps) {
               className="flex h-10 w-10 items-center justify-center overflow-hidden rounded-full border border-gva-hairline bg-gva-canvas p-1"
               aria-label="Home"
             >
-              <LogoLockup width={32} className="max-h-7 object-contain" />
+              <img src="/logo-mark.png" alt="" width={28} height={28} className="h-7 w-7 object-contain" />
             </Link>
           </div>
 

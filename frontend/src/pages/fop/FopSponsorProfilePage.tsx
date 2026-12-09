@@ -1,4 +1,4 @@
-import { ArrowLeft, BellRing, ChevronDown, HeartHandshake, Mail, MapPin, Paperclip, Phone, ReceiptText } from 'lucide-react';
+import { ArrowLeft, BellRing, ChevronDown, Heart, HeartHandshake, Mail, MapPin, Paperclip, Phone, ReceiptText, Wallet } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { slipViewUrl } from '@/lib/whatsapp';
 import { Link, useParams } from 'react-router-dom';
@@ -73,10 +73,10 @@ export function FopSponsorProfilePage() {
       </section>
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <MiniStat label="Children" value={stats.children} />
-        <MiniStat label="Total given" value={pkr(stats.totalPkr)} sub={`≈ ${usd(stats.totalUsd)}`} tone="green" />
-        <MiniStat label="Donations" value={stats.donations} sub={`last ${fmtDate(stats.lastDonationAt)}`} />
-        <MiniStat label="Reminders sent" value={reminders.length} sub={reminders[0] ? `last ${fmtDate(reminders[0].sentAt)}` : 'none yet'} tone={reminders.length ? 'amber' : 'default'} />
+        <MiniStat icon={Heart} label="Children" value={stats.children} />
+        <MiniStat icon={Wallet} label="Total given" value={pkr(stats.totalPkr)} sub={`≈ ${usd(stats.totalUsd)}`} tone="green" />
+        <MiniStat icon={ReceiptText} label="Donations" value={stats.donations} sub={`last ${fmtDate(stats.lastDonationAt)}`} />
+        <MiniStat icon={BellRing} label="Reminders sent" value={reminders.length} sub={reminders[0] ? `last ${fmtDate(reminders[0].sentAt)}` : 'none yet'} tone={reminders.length ? 'amber' : 'default'} />
       </div>
 
       <Panel

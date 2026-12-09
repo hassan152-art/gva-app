@@ -77,7 +77,7 @@ export function SponsorStatement({ data }: { data: StatementData }) {
       {/* Letterhead */}
       <div className="flex items-start justify-between gap-4 border-b-[3px] border-slate-800 pb-3">
         <div className="flex items-center gap-3">
-          <img src="/logo.png" alt="" className="h-14 w-14 object-contain" />
+          <img src="/logo-mark.png" alt="" className="h-14 w-14 object-contain" />
           <div>
             <p className="font-display text-xl font-bold text-slate-900">Gaza Virtual Adoption</p>
             <p className="text-[11px] text-slate-500">Friends of Palestine · Kafalat (monthly child sponsorship)</p>

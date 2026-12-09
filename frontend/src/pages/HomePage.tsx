@@ -1,4 +1,4 @@
-import { ChevronRight, Paperclip } from 'lucide-react';
+import { BellRing, CalendarCheck, ChevronRight, FileSpreadsheet, Heart, Paperclip, TableProperties, Users, Wallet, type LucideIcon } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -9,7 +9,7 @@ import { cn } from '@/lib/utils';
 
 /**
  * Admin dashboard — kept deliberately light (like the old portal):
- * four plain counters, then simple tables. No heavy cards or charts.
+ * a welcome strip with quick buttons, four counters, then simple tables. No heavy charts.
  */
 /** 14,115,000 → "PKR 14.1M" for narrow counters. */
 function pkrShort(n: number): string {
@@ -51,12 +51,39 @@ export function HomePage() {
 
   return (
     <div className="mx-auto max-w-[1280px] space-y-4">
-      <div className="flex flex-wrap items-end justify-between gap-2">
-        <div>
-          <h1 className="text-lg font-bold text-gva-ink md:text-xl">Dashboard</h1>
-          <p className="text-sm text-gva-muted">{justSignedIn ? `Welcome, ${name}` : `Welcome back, ${name}`}</p>
+      <section className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-gva-green-deep via-[#0d7442] to-gva-green px-5 py-5 text-white shadow-[0_8px_24px_rgba(10,93,52,0.18)] md:px-6">
+        <div className="pointer-events-none absolute -right-16 -top-20 h-56 w-56 rounded-full bg-white/[0.07]" aria-hidden />
+        <div className="pointer-events-none absolute -bottom-24 right-24 h-48 w-48 rounded-full bg-white/[0.05]" aria-hidden />
+        <div className="relative flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+          <div className="min-w-0">
+            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-white/70">
+              {now.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
+            </p>
+            <h1 className="mt-1 font-display text-xl font-bold md:text-2xl">
+              {justSignedIn ? `Welcome, ${name}` : `Welcome back, ${name}`}
+            </h1>
+            <p className="mt-1 text-sm text-white/85">
+              {t ? (
+                <>
+                  <span className="font-semibold text-white">{pkr(t.thisMonthPkr)}</span> received in {data!.monthLabel} from{' '}
+                  {t.thisMonthCount.toLocaleString('en-US')} donations
+                  {t.orphans - t.sponsoredOrphans > 0 ? (
+                    <> · <span className="font-semibold text-white">{t.orphans - t.sponsoredOrphans}</span> children waiting for a sponsor</>
+                  ) : null}
+                </>
+              ) : (
+                'Loading this month…'
+              )}
+            </p>
+          </div>
+          <div className="grid shrink-0 grid-cols-2 gap-2">
+            <QuickAction to="/organization/orphan-table" icon={TableProperties} label="Orphan Table" />
+            <QuickAction to="/fop/donation-collection" icon={Wallet} label="Receive payment" />
+            <QuickAction to="/fop/send-reminder" icon={BellRing} label="Send reminder" />
+            <QuickAction to="/organization/orphans" icon={FileSpreadsheet} label="Upload Excel" />
+          </div>
         </div>
-      </div>
+      </section>
 
       {error ? (
         <p className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-800" role="alert">
@@ -69,21 +96,24 @@ export function HomePage() {
         {t ? (
           <>
             <Counter
-              accent="border-l-gva-green"
+              icon={Users}
+              chip="bg-gva-tint text-gva-green-deep"
               label="Total Sponsors"
               value={t.sponsors.toLocaleString('en-US')}
               sub={`${t.activeSponsors.toLocaleString('en-US')} with children`}
               to="/fop/sponsors"
             />
             <Counter
-              accent="border-l-sky-500"
+              icon={Heart}
+              chip="bg-sky-50 text-sky-600 dark:bg-sky-500/15"
               label="Total Orphans"
               value={t.orphans.toLocaleString('en-US')}
               sub={`${t.sponsoredOrphans} sponsored · ${Math.max(0, t.orphans - t.sponsoredOrphans)} waiting`}
               to="/organization/orphans"
             />
             <Counter
-              accent="border-l-amber-500"
+              icon={Wallet}
+              chip="bg-amber-50 text-amber-600 dark:bg-amber-500/15"
               label="Total Donations"
               value={pkr(t.donationsPkr)}
               valueShort={pkrShort(t.donationsPkr)}
@@ -91,7 +121,8 @@ export function HomePage() {
               to="/fop/donation-collection"
             />
             <Counter
-              accent="border-l-violet-500"
+              icon={CalendarCheck}
+              chip="bg-violet-50 text-violet-600 dark:bg-violet-500/15"
               label={`This Month (${data!.monthLabel})`}
               value={pkr(t.thisMonthPkr)}
               valueShort={pkrShort(t.thisMonthPkr)}
@@ -100,7 +131,7 @@ export function HomePage() {
             />
           </>
         ) : (
-          [0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-[84px] rounded-lg" />)
+          [0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-[96px] rounded-xl" />)
         )}
       </div>
 
@@ -249,15 +280,30 @@ export function HomePage() {
 
 // ---------------------------------------------------------------------------
 
+function QuickAction({ to, icon: Icon, label }: { to: string; icon: LucideIcon; label: string }) {
+  return (
+    <Link
+      to={to}
+      className="inline-flex min-w-0 items-center justify-center gap-1.5 rounded-xl bg-white/12 px-2.5 py-2 text-[13px] font-semibold sm:gap-2 sm:px-3.5 sm:text-sm text-white ring-1 ring-inset ring-white/20 backdrop-blur-sm transition hover:bg-white hover:text-gva-green-deep"
+    >
+      <Icon className="h-4 w-4 shrink-0" strokeWidth={2} aria-hidden />
+      <span className="truncate">{label}</span>
+    </Link>
+  );
+}
+
 function Counter({
-  accent,
+  icon: Icon,
+  chip,
   label,
   value,
   valueShort,
   sub,
   to,
 }: {
-  accent: string;
+  icon: LucideIcon;
+  /** Colour classes for the icon chip. */
+  chip: string;
   label: string;
   value: string;
   /** Shown on phones instead of value when the full number would not fit. */
@@ -266,9 +312,14 @@ function Counter({
   to?: string;
 }) {
   const body = (
-    <div className={cn('h-full rounded-lg border border-l-4 border-gva-hairline bg-gva-surface px-3.5 py-3 transition-colors hover:bg-gva-canvas/50', accent)}>
-      <p className="truncate text-[11px] font-semibold uppercase tracking-wide text-gva-muted">{label}</p>
-      <p className="mt-1 truncate text-xl font-bold tabular-nums text-gva-ink md:text-2xl" title={value}>
+    <div className="group h-full rounded-xl border border-gva-hairline bg-gva-surface px-3.5 py-3 shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition hover:-translate-y-0.5 hover:shadow-[0_6px_16px_rgba(15,23,42,0.08)] md:px-4 md:py-3.5">
+      <div className="flex items-start justify-between gap-2">
+        <p className="truncate text-[11px] font-semibold uppercase tracking-wide text-gva-muted">{label}</p>
+        <span className={cn('-mr-1 -mt-0.5 hidden h-9 w-9 shrink-0 items-center justify-center rounded-xl sm:flex', chip)}>
+          <Icon className="h-[18px] w-[18px]" strokeWidth={2} aria-hidden />
+        </span>
+      </div>
+      <p className="truncate font-display text-xl font-bold tabular-nums text-gva-ink md:text-2xl" title={value}>
         {valueShort ? (
           <>
             <span className="sm:hidden">{valueShort}</span>
@@ -282,7 +333,7 @@ function Counter({
     </div>
   );
   return to ? (
-    <Link to={to} className="block">
+    <Link to={to} className="block h-full">
       {body}
     </Link>
   ) : (
@@ -306,8 +357,8 @@ function Panel({
   className?: string;
 }) {
   return (
-    <section className={cn('flex min-w-0 flex-col overflow-hidden rounded-lg border border-gva-hairline bg-gva-surface', className)}>
-      <div className="flex items-center justify-between gap-2 border-b border-gva-hairline px-3 py-2.5">
+    <section className={cn('flex min-w-0 flex-col overflow-hidden rounded-xl border border-gva-hairline bg-gva-surface shadow-[0_1px_2px_rgba(15,23,42,0.04)]', className)}>
+      <div className="flex items-center justify-between gap-2 border-b border-gva-hairline px-4 py-3">
         <h2 className="text-sm font-bold text-gva-ink">{title}</h2>
         <div className="flex items-center gap-3">
           {action}

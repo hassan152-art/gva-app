@@ -150,23 +150,40 @@ export function MiniStat({
   value,
   sub,
   tone = 'default',
+  icon: Icon,
 }: {
   label: string;
   value: ReactNode;
   sub?: ReactNode;
   tone?: 'default' | 'green' | 'amber' | 'rose' | 'sky';
+  /** Optional icon shown in a soft coloured chip at the top right. */
+  icon?: LucideIcon;
 }) {
   const toneCls = {
     default: 'text-gva-ink',
-    green: 'text-emerald-700',
-    amber: 'text-amber-700',
-    rose: 'text-rose-700',
-    sky: 'text-sky-700',
+    green: 'text-emerald-700 dark:text-emerald-400',
+    amber: 'text-amber-700 dark:text-amber-400',
+    rose: 'text-rose-700 dark:text-rose-400',
+    sky: 'text-sky-700 dark:text-sky-400',
+  }[tone];
+  const chipCls = {
+    default: 'bg-gva-tint text-gva-green-deep',
+    green: 'bg-emerald-50 text-emerald-600 dark:bg-emerald-500/15',
+    amber: 'bg-amber-50 text-amber-600 dark:bg-amber-500/15',
+    rose: 'bg-rose-50 text-rose-600 dark:bg-rose-500/15',
+    sky: 'bg-sky-50 text-sky-600 dark:bg-sky-500/15',
   }[tone];
   return (
-    <div className="rounded-2xl border border-gva-hairline bg-gva-surface p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
-      <p className="text-[12px] font-semibold uppercase tracking-wide text-gva-muted">{label}</p>
-      <p className={cn('mt-1.5 font-display text-2xl font-bold tabular-nums', toneCls)}>{value}</p>
+    <div className="flex h-full flex-col rounded-2xl border border-gva-hairline bg-gva-surface p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+      <div className="flex items-start justify-between gap-2">
+        <p className="text-[12px] font-semibold uppercase tracking-wide text-gva-muted">{label}</p>
+        {Icon ? (
+          <span className={cn('-mr-1 -mt-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl', chipCls)}>
+            <Icon className="h-4 w-4" strokeWidth={2} aria-hidden />
+          </span>
+        ) : null}
+      </div>
+      <p className={cn('mt-1 font-display text-2xl font-bold tabular-nums', toneCls)}>{value}</p>
       {sub ? <p className="mt-0.5 text-xs text-gva-muted">{sub}</p> : null}
     </div>
   );

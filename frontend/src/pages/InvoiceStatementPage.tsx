@@ -23,7 +23,7 @@ export function InvoiceStatementPage() {
     return (
       <div className="flex min-h-screen items-center justify-center bg-slate-50 p-6">
         <div className="max-w-sm rounded-2xl bg-white p-6 text-center shadow">
-          <img src="/logo.png" alt="" className="mx-auto h-14 w-14" />
+          <img src="/logo-mark.png" alt="" className="mx-auto h-14 w-14 object-contain" />
           <p className="mt-3 font-semibold text-slate-900">Invoice not found</p>
           <p className="mt-1 text-sm text-slate-500">{error}</p>
         </div>

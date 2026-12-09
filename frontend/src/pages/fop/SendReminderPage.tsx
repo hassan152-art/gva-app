@@ -1,4 +1,4 @@
-import { CheckCheck, Copy, Download, Search } from 'lucide-react';
+import { BellRing, CheckCheck, Copy, Download, Heart, Search, Users, Wallet } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { MiniStat, Panel, StateBadge } from '@/components/kafalat/KafalatBits';
@@ -131,10 +131,10 @@ export function SendReminderPage() {
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-24 rounded-2xl" />)}</div>
       ) : (
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <MiniStat label="Sponsors to remind" value={t.sponsors} sub={`${t.withWhatsapp} with WhatsApp number`} tone="rose" />
-          <MiniStat label="Children pending" value={t.children} />
-          <MiniStat label="Amount due" value={pkr(t.duePkr)} tone="amber" />
-          <MiniStat label="Already reminded" value={t.reminded} sub={`for ${data!.monthLabel} ${year}`} tone="green" />
+          <MiniStat icon={Users} label="Sponsors to remind" value={t.sponsors} sub={`${t.withWhatsapp} with WhatsApp number`} tone="rose" />
+          <MiniStat icon={Heart} label="Children pending" value={t.children} />
+          <MiniStat icon={Wallet} label="Amount due" value={pkr(t.duePkr)} tone="amber" />
+          <MiniStat icon={BellRing} label="Already reminded" value={t.reminded} sub={`for ${data!.monthLabel} ${year}`} tone="green" />
         </div>
       )}
 

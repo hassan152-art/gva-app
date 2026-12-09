@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronRight, Download } from 'lucide-react';
+import { CalendarDays, ChevronDown, ChevronRight, Download, FileText, Wallet } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { MiniStat, Panel } from '@/components/kafalat/KafalatBits';
@@ -50,9 +50,9 @@ export function DonationSummaryPage() {
       {error ? <p className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-800">{error}</p> : null}
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
-        <MiniStat label={`Received in ${year}`} value={pkr(total)} sub={`≈ ${usd(total / 280)}`} tone="green" />
-        <MiniStat label="Submissions" value={subs.toLocaleString('en-US')} />
-        <MiniStat label="Months with reports" value={months?.length ?? '—'} />
+        <MiniStat icon={Wallet} label={`Received in ${year}`} value={pkr(total)} sub={`≈ ${usd(total / 280)}`} tone="green" />
+        <MiniStat icon={FileText} label="Submissions" value={subs.toLocaleString('en-US')} />
+        <MiniStat icon={CalendarDays} label="Months with reports" value={months?.length ?? '—'} />
       </div>
 
       <Panel title={`Reports ${year}`}>

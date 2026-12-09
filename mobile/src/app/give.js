@@ -81,7 +81,8 @@ function Num({ n, children, right }) {
 export default function GiveScreen() {
   const params = useLocalSearchParams();
   const router = useRouter();
-  const kind = params.kind === 'payment' ? 'payment' : 'sponsorship';
+  // Sponsoring needs a chosen child; without one, open the normal "pay donation" form.
+  const kind = params.kind === 'payment' || !params.orphan ? 'payment' : 'sponsorship';
   const now = new Date();
   const [account, setAccount] = useState(undefined);
   const [children, setChildren] = useState([]);

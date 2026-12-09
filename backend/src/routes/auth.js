@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import crypto from 'node:crypto';
 import bcrypt from 'bcryptjs';
 import { query, queryOne } from '../db/index.js';
 import { signToken, requireAuth, asyncRoute } from '../lib/auth.js';
@@ -62,6 +63,48 @@ router.post(
     }
     res.json({ token: signToken(row), user: userDto(row) });
   })
+);
+
+/**
+ * POST /auth/google { idToken } — "Continue with Google" in the app.
+ * Google checks the token; the email then signs in to its account, or a new
+ * donor account is made. Staff / orphan accounts must use their own sign-in.
+ * GOOGLE_CLIENT_IDS = the Web client ID(s) from Google Cloud, comma separated.
+ */
+router.post(
+  '/google',
+  asyncRoute(async (req, res) => {
+    const allowed = String(process.env.GOOGLE_CLIENT_IDS || '').split(',').map((s) => s.trim()).filter(Boolean);
+    if (!allowed.length) return res.status(503).json({ error: 'Google sign-in is not switched on yet. Please use your email.' });
+    const idToken = String(req.body?.idToken || '');
+    if (!idToken) return res.status(422).json({ error: 'Google sign-in failed. Please try again.' });
+
+    const r = await fetch(`https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(idToken)}`);
+    const g = r.ok ? await r.json() : null;
+    const verified = g && (g.email_verified === true || g.email_verified === 'true');
+    if (!g || !allowed.includes(g.aud) || !verified || !EMAIL_RE.test(String(g.email || '')) || Number(g.exp) * 1000 < Date.now()) {
+      return res.status(401).json({ error: 'Google sign-in failed. Please try again.' });
+    }
+
+    const email = String(g.email).trim().toLowerCase();
+    let row = await queryOne('SELECT * FROM users WHERE email = $1', [email]);
+    if (row && row.role !== 'sponsor') {
+      return res.status(403).json({ error: 'This account cannot use Google sign-in. Please sign in with your password.' });
+    }
+    let created = false;
+    if (!row) {
+      const name = String(g.name || email.split('@')[0]).trim().slice(0, 120);
+      // No password: a random one nobody knows (they can still use "Forgot password" later).
+      const hash = await bcrypt.hash(`google:${crypto.randomUUID()}:${crypto.randomUUID()}`, 10);
+      row = await queryOne(
+        `INSERT INTO users (full_name, email, phone, password_hash, role, avatar_initial)
+         VALUES ($1,$2,NULL,$3,'sponsor',$4) RETURNING *`,
+        [name, email, hash, name.charAt(0).toUpperCase() || 'G'],
+      );
+      created = true;
+    }
+    res.status(created ? 201 : 200).json({ token: signToken(row), user: userDto(row), created });
+  }),
 );
 
 /**

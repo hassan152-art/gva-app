@@ -7,6 +7,7 @@ import { useCallback, useMemo, useState } from 'react';
 import { Linking, RefreshControl, View } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useAuth } from '../../hooks/useAuth';
+import { GuestPrompt } from '../../components/donor/GuestPrompt';
 import { api } from '../../api/client';
 import { Text } from '../../components/Text';
 import { Icon } from '../../components/Icon';
@@ -34,7 +35,25 @@ import { fmtDate, pkr, useCachedState, viewUrl } from '../../lib/donorApp';
 const STRIPE = { paid: colors.green, partial: colors.orange, unpaid: '#D92D20' };
 const num = (v) => Math.round(v || 0).toLocaleString('en-US');
 
-export default function DonationsScreen() {
+export default function DonationsTab() {
+  const { signedIn } = useAuth();
+  if (!signedIn) {
+    return (
+      <GuestPrompt
+        tab="donations"
+        title="Donations"
+        subtitle="Your monthly kafalat"
+        icon="receipt"
+        heading="Sign in to see your donations"
+        text="See every month you paid, what is due, and the photo when the money reaches the child."
+        returnTo="/donations"
+      />
+    );
+  }
+  return <DonationsScreen />;
+}
+
+function DonationsScreen() {
   const router = useRouter();
   const { signedIn, user } = useAuth();
   const [data, setData] = useCachedState(`donations:${user?.id}`);
@@ -85,7 +104,7 @@ export default function DonationsScreen() {
       }
       bandExtra={
         has ? (
-          <BandCard style={{ flexDirection: 'row', alignItems: 'center', marginBottom: -46 }}>
+          <BandCard style={{ flexDirection: 'row', alignItems: 'center' }}>
             <View style={{ flex: 1 }}>
               <Text variant="tiny" color={colors.muted}>
                 Total given
@@ -107,7 +126,6 @@ export default function DonationsScreen() {
         ) : undefined
       }
     >
-      {has ? <View style={{ height: 40 }} /> : null}
       <ErrorNote message={error} />
       {!data && !error ? <Loading variant="stats" /> : null}
       {data && !has ? (

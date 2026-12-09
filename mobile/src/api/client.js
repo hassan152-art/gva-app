@@ -217,7 +217,7 @@ async function request(path, { method = 'GET', body, signal, formData } = {}) {
     }
   }
 
-  if (res.status === 401 && !path.startsWith('/auth/login') && !path.startsWith('/auth/orphan-login') && !path.startsWith('/auth/me')) {
+  if (res.status === 401 && !path.startsWith('/auth/login') && !path.startsWith('/auth/google') && !path.startsWith('/auth/orphan-login') && !path.startsWith('/auth/me')) {
     onUnauthorized();
   }
 
@@ -238,6 +238,8 @@ export const api = {
   login: (email, password) =>
     request('/auth/login', { method: 'POST', body: { email, password } }),
   register: (payload) => request('/auth/register', { method: 'POST', body: payload }),
+  helpChat: (message) => request('/app/help-chat', { method: 'POST', body: { message } }),
+  googleLogin: (idToken) => request('/auth/google', { method: 'POST', body: { idToken } }),
   me: () => request('/auth/me'),
   changePassword: (payload) =>
     request('/auth/change-password', { method: 'POST', body: payload }),

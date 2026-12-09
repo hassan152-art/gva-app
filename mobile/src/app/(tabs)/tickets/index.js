@@ -5,6 +5,8 @@ import { useCallback, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useAuth } from '../../../hooks/useAuth';
+import { GuestPrompt } from '../../../components/donor/GuestPrompt';
+import { ChatCard } from '../../../components/donor/ChatCard';
 import { api } from '../../../api/client';
 import { Text } from '../../../components/Text';
 import { Icon } from '../../../components/Icon';
@@ -44,7 +46,27 @@ function CountTile({ label, value, on, onPress }) {
   );
 }
 
-export default function TicketsScreen() {
+export default function HelpTab() {
+  const { signedIn } = useAuth();
+  if (!signedIn) {
+    return (
+      <GuestPrompt
+        tab="help"
+        title="Help"
+        subtitle="Questions and complaints"
+        icon="ticket"
+        heading="Sign in to make a complaint"
+        text="Our team replies in the app. For a quick answer, chat with our helper above — no sign-in needed."
+        returnTo="/tickets"
+      >
+        <ChatCard />
+      </GuestPrompt>
+    );
+  }
+  return <TicketsScreen />;
+}
+
+function TicketsScreen() {
   const router = useRouter();
   const { signedIn, user } = useAuth();
   const [filter, setFilter] = useState(null);
@@ -77,6 +99,7 @@ export default function TicketsScreen() {
         </View>
       }
     >
+      <ChatCard />
       <Pressable
         onPress={() => router.push('/tickets/new')}
         accessibilityRole="button"

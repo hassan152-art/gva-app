@@ -9,6 +9,7 @@ import { Icon } from '../components/Icon';
 import { useAuth } from '../hooks/useAuth';
 import { AuthShell, AuthFooterLink } from '../components/auth/AuthShell';
 import { SocialAuthRow } from '../components/auth/SocialAuth';
+import { useGoogleSignIn } from '../components/auth/useGoogleSignIn';
 import { Button, Checkbox, Field, LabeledDivider } from '../components/ui';
 import { Text } from '../components/Text';
 import { useToast } from '../hooks/useToast';
@@ -25,6 +26,7 @@ export default function SignInScreen() {
   const [remember, setRemember] = useState(false);
   const [busy, setBusy] = useState(false);
   const { showToast } = useToast();
+  const google = useGoogleSignIn();
 
   async function submit() {
     setBusy(true);
@@ -43,7 +45,7 @@ export default function SignInScreen() {
       entranceFromSplash={entranceFromSplash}
       showBack={!entranceFromSplash}
       title="Welcome back"
-      subtitle="Sign in to follow the children you sponsor."
+      subtitle="Sign in with Google or your email to follow the children you sponsor."
       footer={
         <AuthFooterLink
           prompt="New here?"
@@ -52,8 +54,7 @@ export default function SignInScreen() {
         />
       }
     >
-      <SocialAuthRow label="Continue with Apple" kind="apple" onPress={() => {}} />
-      <SocialAuthRow label="Continue with Google" kind="google" onPress={() => {}} />
+      <SocialAuthRow label="Continue with Google" kind="google" onPress={google.onPress} busy={google.busy} />
 
       <LabeledDivider label="Or continue with email" style={{ marginBottom: space.lg, marginTop: space.sm }} />
 

@@ -8,6 +8,7 @@ import { Pressable, TextInput, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { api } from '../../api/client';
 import { useAuth } from '../../hooks/useAuth';
+import { GuestPrompt } from '../../components/donor/GuestPrompt';
 import { useToast } from '../../hooks/useToast';
 import { Text } from '../../components/Text';
 import { Icon } from '../../components/Icon';
@@ -78,7 +79,25 @@ function Row({ icon, label, onPress, tone = colors.green, bg = colors.tint, last
   );
 }
 
-export default function ProfileScreen() {
+export default function ProfileTab() {
+  const { signedIn } = useAuth();
+  if (!signedIn) {
+    return (
+      <GuestPrompt
+        tab="profile"
+        title="Profile"
+        subtitle="Your account"
+        icon="user"
+        heading="Sign in to your account"
+        text="Use Google or your email. New here? Creating an account takes a minute."
+        returnTo="/profile"
+      />
+    );
+  }
+  return <ProfileScreen />;
+}
+
+function ProfileScreen() {
   const router = useRouter();
   const { user, signedIn, signOut, refreshUser } = useAuth();
   const { showToast } = useToast();

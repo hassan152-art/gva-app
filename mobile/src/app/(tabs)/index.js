@@ -195,6 +195,7 @@ export default function HomeScreen() {
     return (
       <Page
         band
+        fixedHeader={false}
         title="Gaza Virtual Adoption"
         subtitle="Sponsor an orphan in Gaza"
         tab="home"

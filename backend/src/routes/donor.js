@@ -5,6 +5,7 @@
  *   GET  /app/orphans?q=&page=            children waiting for a sponsor
  *   GET  /app/orphans/:id                 child details (adds my request status when signed in)
  *   GET  /app/payment-account             the account donors should pay into now
+ *   POST /app/help-chat { message }       helper chatbot (uses my data when signed in)
  *
  * Signed in (donor):
  *   GET  /app/me                          my children, totals, requests & ticket counts
@@ -35,6 +36,7 @@ import {
   replyTicket,
 } from '../services/donorApp.js';
 import { ensureMonthlyInvoices } from '../services/invoices.js';
+import { HELP_MENU, helpReply } from '../services/helpBot.js';
 
 const router = Router();
 const int = (v, d) => {
@@ -71,6 +73,15 @@ router.get(
   '/orphans/:id',
   asyncRoute(async (req, res) => {
     res.json(await publicOrphan(int(req.params.id, 0), optionalUserId(req)));
+  }),
+);
+
+router.post(
+  '/help-chat',
+  asyncRoute(async (req, res) => {
+    const message = String(req.body?.message || '').slice(0, 500);
+    if (!message.trim()) return res.json({ reply: 'Hi! How can I help you?', chips: HELP_MENU, actions: [] });
+    res.json({ actions: [], chips: [], ...(await helpReply({ message, userId: optionalUserId(req) })) });
   }),
 );
 

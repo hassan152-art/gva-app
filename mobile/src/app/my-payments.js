@@ -18,6 +18,7 @@ import { fmtDate, useCachedState, viewUrl } from '../lib/donorApp';
 import { toDriveThumbnailUrl } from '../lib/driveMedia';
 import { mediaUri } from '../lib/orphanMedia';
 import { OrphanTaskCard } from '../components/OrphanTaskCard';
+import { ChatCard } from '../components/donor/ChatCard';
 
 const STATE = {
   received: { label: 'Received', bg: '#EAF7EF', fg: '#0C7A44', icon: 'check' },
@@ -222,6 +223,7 @@ export default function MyPaymentsScreen() {
         </>
       ) : (
         <>
+          <ChatCard />
           <Pressable
             onPress={() => router.push('/tickets/new')}
             accessibilityRole="button"

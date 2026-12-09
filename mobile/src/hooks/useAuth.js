@@ -110,6 +110,16 @@ export function AuthProvider({ children }) {
     return nextUser;
   }, []);
 
+  /** "Continue with Google": signs in, or makes a donor account the first time. */
+  const signInWithGoogle = useCallback(async (idToken) => {
+    const { token: next, user: nextUser } = await api.googleLogin(idToken);
+    tokenRef.current = next;
+    setToken(next);
+    setUser(nextUser);
+    await writeToken(next);
+    return nextUser;
+  }, []);
+
   const register = useCallback(async (payload) => {
     const { token: next, user: nextUser } = await api.register(payload);
     tokenRef.current = next;
@@ -142,11 +152,12 @@ export function AuthProvider({ children }) {
       signedIn: Boolean(token && user),
       signIn,
       signInOrphan,
+      signInWithGoogle,
       register,
       signOut,
       refreshUser,
     }),
-    [token, user, restoring, signIn, signInOrphan, register, signOut, refreshUser]
+    [token, user, restoring, signIn, signInOrphan, signInWithGoogle, register, signOut, refreshUser]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

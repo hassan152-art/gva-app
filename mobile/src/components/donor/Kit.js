@@ -6,7 +6,7 @@
  * weight) — `fontWeight` alone falls back to the system font on Android.
  */
 import { useCallback, useEffect, useState } from 'react';
-import { Animated, Platform, Pressable, View } from 'react-native';
+import { Animated, KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from 'react-native';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useFocusEffect, useRouter } from 'expo-router';
@@ -58,7 +58,27 @@ export function useStatusBar(style) {
  * Screen with a header and the tab bar.
  * band = green gradient header (main tabs); otherwise a light title row.
  */
-export function Page({ title, subtitle, tab, back = false, right, band = false, bandExtra, children, scrollable = true, ...rest }) {
+/**
+ * fixedHeader (default): the title band (with its search / filters) stays at the top and only the
+ * content below it scrolls. fixedHeader={false}: the whole page scrolls (the home page).
+ * footer: stays under the scrolling content and above the keyboard (e.g. a chat input).
+ */
+export function Page({
+  title,
+  subtitle,
+  tab,
+  back = false,
+  right,
+  band = false,
+  bandExtra,
+  children,
+  scrollable = true,
+  fixedHeader = true,
+  footer,
+  scrollRef,
+  withTabBar,
+  ...rest
+}) {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const top = designPreview ? 0 : insets.top;
@@ -83,14 +103,21 @@ export function Page({ title, subtitle, tab, back = false, right, band = false, 
     </Pressable>
   );
 
-  return (
-    <Screen tab={tab} onNavigate={(k) => navigateTab(router, k)} scrollable={scrollable} {...rest}>
-      {band ? (
+  const fixed = fixedHeader && scrollable;
+  const header = band ? (
         <LinearGradient
           colors={GREEN}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 1 }}
-          style={{ marginTop: -top, paddingTop: top + 16, paddingHorizontal: 20, paddingBottom: bandExtra ? 18 : 34, borderBottomLeftRadius: 28, borderBottomRightRadius: 28 }}
+          style={{
+            marginTop: -top,
+            paddingTop: top + 16,
+            paddingHorizontal: 20,
+            paddingBottom: bandExtra || fixed ? 18 : 34,
+            borderBottomLeftRadius: 28,
+            borderBottomRightRadius: 28,
+            zIndex: 1,
+          }}
         >
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
             {back ? backBtn(true) : null}
@@ -123,8 +150,26 @@ export function Page({ title, subtitle, tab, back = false, right, band = false, 
           </View>
           {right}
         </View>
-      )}
-      <View style={{ paddingHorizontal: 20, paddingBottom: 56, marginTop: band && !bandExtra ? -18 : 0 }}>{children}</View>
+      );
+  const body = <View style={{ paddingHorizontal: 20, paddingBottom: 56, marginTop: band && !bandExtra && !fixed ? -18 : 0 }}>{children}</View>;
+
+  if (fixed) {
+    return (
+      <Screen tab={tab} onNavigate={(k) => navigateTab(router, k)} scrollable={false} withTabBar={withTabBar}>
+        {header}
+        <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding" enabled={Boolean(footer)}>
+          <ScrollView ref={scrollRef} style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1 }} showsVerticalScrollIndicator={false} {...rest}>
+            {body}
+          </ScrollView>
+          {footer}
+        </KeyboardAvoidingView>
+      </Screen>
+    );
+  }
+  return (
+    <Screen tab={tab} onNavigate={(k) => navigateTab(router, k)} scrollable={scrollable} scrollRef={scrollRef} withTabBar={withTabBar} {...rest}>
+      {header}
+      {body}
     </Screen>
   );
 }

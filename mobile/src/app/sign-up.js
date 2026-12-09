@@ -10,7 +10,8 @@ import { Text } from '../components/Text';
 import { FormNotice } from '../components/FormNotice';
 import { useAuth } from '../hooks/useAuth';
 import { AuthShell, AuthFooterLink } from '../components/auth/AuthShell';
-import { SocialAuthIcons } from '../components/auth/SocialAuth';
+import { SocialAuthRow } from '../components/auth/SocialAuth';
+import { useGoogleSignIn } from '../components/auth/useGoogleSignIn';
 import { Button, Checkbox, Field, LabeledDivider } from '../components/ui';
 import {
   DEFAULT_PHONE_COUNTRY_CODE,
@@ -25,6 +26,7 @@ import { ApiError } from '../api/client';
 export default function SignUpScreen() {
   const router = useRouter();
   const { register } = useAuth();
+  const google = useGoogleSignIn();
 
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
@@ -249,7 +251,7 @@ export default function SignUpScreen() {
         <Button label="Create account" onPress={submit} loading={busy} height={56} radius={radii.chip} style={{ marginBottom: space.lg }} />
 
         <LabeledDivider label="or" style={{ marginBottom: space.lg }} />
-        <SocialAuthIcons onApple={() => {}} onGoogle={() => {}} />
+        <SocialAuthRow label="Sign up with Google" kind="google" onPress={google.onPress} busy={google.busy} />
       </AuthShell>
 
       <CountryPicker visible={countryOpen} selected={phoneCountryCode} onSelect={selectCountry} onClose={() => setCountryOpen(false)} />

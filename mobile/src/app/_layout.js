@@ -19,14 +19,16 @@ import { InAppNotificationProvider } from '../hooks/useInAppNotifications';
 import { hasAfterLogin, setAfterLogin, takeAfterLogin } from '../lib/donorApp';
 
 /** Screens anyone can open without an account. */
-const PUBLIC_ROUTES = new Set(['', 'index', 'orphans', 'orphan', 'welcome', 'sign-in', 'sign-up', 'orphan-sign-in', 'invoice']);
+const PUBLIC_ROUTES = new Set(['', 'index', 'orphans', 'orphan', 'welcome', 'sign-in', 'sign-up', 'orphan-sign-in', 'invoice', 'help-chat', 'donations', 'profile']);
+/** Donor tabs a guest may open: they show a "sign in" card instead of the data. */
+const GUEST_TAB_PATHS = new Set(['/tickets']);
 
 /**
  * Orphans and the Gaza team use the same app but only see their own pages.
  * home = where they land; allowed = the first URL segments they may open.
  */
 const ROLE_HOME = {
-  orphan: { home: '/my-payments', allowed: new Set(['my-payments', 'tickets']) },
+  orphan: { home: '/my-payments', allowed: new Set(['my-payments', 'tickets', 'help-chat']) },
   gaza_team: { home: '/gaza', allowed: new Set(['gaza']) },
 };
 const STAFF_ONLY = new Set(['my-payments', 'gaza']);
@@ -54,7 +56,7 @@ function AuthGate() {
     const first = segments.find((s) => !s.startsWith('(')) || '';
     const inAuthGroup = first === 'welcome' || first === 'sign-in' || first === 'sign-up' || first === 'orphan-sign-in';
     const special = signedIn ? ROLE_HOME[user?.role] : null;
-    if (!signedIn && !PUBLIC_ROUTES.has(first)) {
+    if (!signedIn && !PUBLIC_ROUTES.has(first) && !GUEST_TAB_PATHS.has(pathname)) {
       if (!hasAfterLogin()) setAfterLogin(pathname);
       router.replace('/sign-in');
     } else if (special) {
@@ -130,6 +132,7 @@ function RootNavigation() {
                 <Stack.Screen name="requests" options={{ animation: 'slide_from_right' }} />
                 <Stack.Screen name="tickets/new" options={{ animation: 'slide_from_bottom' }} />
                 <Stack.Screen name="tickets/[id]" options={{ animation: 'slide_from_right' }} />
+                <Stack.Screen name="help-chat" options={{ animation: 'slide_from_right' }} />
                 <Stack.Screen name="checkout" options={{ animation: 'slide_from_bottom' }} />
       </Stack>
     </View>

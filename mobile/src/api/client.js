@@ -296,6 +296,8 @@ export const api = {
   /* ---- orphan (code + PIN) ---- */
   orphanLogin: (code, pin) => request('/auth/orphan-login', { method: 'POST', body: { code, pin } }),
   orphanStatement: () => request('/orphan/statement'),
+  orphanTasks: () => request('/orphan/tasks'),
+  answerTask: (id, formData) => request(`/orphan/tasks/${encodeURIComponent(id)}/answer`, { method: 'POST', formData }),
 
   /* ---- Gaza team ---- */
   gazaChildren: ({ year, month, q, only } = {}) => {

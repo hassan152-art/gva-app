@@ -477,6 +477,13 @@ async function monthlyLedger(sponsorCode, invoices) {
 // Receive payment
 // ---------------------------------------------------------------------------
 
+/** All of a sponsor's invoices with what is still due, oldest month first. Pass a client to read inside a transaction. */
+export async function sponsorInvoices(code, client = null) {
+  const sql = `${INVOICE_SELECT} WHERE i.sponsor_code = $1 ORDER BY i.year, i.month, o.code`;
+  const rows = client ? (await client.query(sql, [code])).rows : await query(sql, [code]);
+  return rows.map(invoiceDto);
+}
+
 export async function receivePayment(code, body, userId) {
   const s = await sponsorRow(code);
   const amount = Number.parseInt(String(body.amountPkr ?? '').replace(/[^\d]/g, ''), 10);

@@ -16,6 +16,7 @@ import donorRoutes from './routes/donor.js';
 import donorAdminRoutes from './routes/donorAdmin.js';
 import gazaRoutes from './routes/gaza.js';
 import orphanPortalRoutes from './routes/orphanPortal.js';
+import adminTaskRoutes from './routes/adminTasks.js';
 import { requireAuth } from './lib/auth.js';
 
 const app = express();
@@ -55,6 +56,7 @@ apiRouter.use('/admin/app', donorAdminRoutes);
 apiRouter.use('/app', donorRoutes);
 apiRouter.use('/gaza', gazaRoutes);
 apiRouter.use('/orphan', orphanPortalRoutes);
+apiRouter.use('/admin/tasks', adminTaskRoutes);
 apiRouter.use('/admin', adminRoutes);
 apiRouter.get('/me/impact', requireAuth, getImpact);
 

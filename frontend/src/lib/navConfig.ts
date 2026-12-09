@@ -12,6 +12,7 @@ import {
   BarChart3,
   Settings,
   Table2,
+  ClipboardList,
   Home as BankIcon,
   Landmark,
   ReceiptText,
@@ -45,7 +46,7 @@ export function isNavGroup(entry: NavEntry): entry is NavGroup {
  * Sidebar, by what the team does:
  *   Dashboard
  *   This month ▸ Donation Collection · Gaza Handover · Sponsorship Approvals · Send Reminder
- *   Orphans    ▸ Orphans (data entry & Excel) · Orphan Table · Organizations
+ *   Orphans    ▸ Orphans (data entry & Excel) · Orphan Table · Tasks · Organizations
  *   Donors     ▸ Sponsors · App Users · Complaints
  *   Reports    ▸ Monthly paid report · Donation Summary · Online Donation · Bank Details · Event Submissions
  *   Settings   ▸ Payment Accounts
@@ -72,6 +73,7 @@ export const ORPHANS_NAV: NavGroup = {
   children: [
     { id: 'profiles-orphans', label: 'Orphans (data entry)', to: '/organization/orphans', icon: Heart },
     { id: 'profiles-orphan-table', label: 'Orphan Table', to: '/organization/orphan-table', icon: Table2 },
+    { id: 'profiles-tasks', label: 'Tasks', to: '/organization/tasks', icon: ClipboardList },
     { id: 'profiles-organizations', label: 'Organizations', to: '/organization/organizations', icon: Landmark },
   ],
 };
@@ -161,6 +163,7 @@ export function titleForPath(pathname: string): string {
     '/organization/students': 'Students',
     '/organization/kafalat': 'Monthly paid report',
     '/organization/orphan-table': 'Orphan Table',
+    '/organization/tasks': 'Tasks',
     '/gaza/handover': 'Gaza Handover',
     '/fop/sponsors': 'Sponsors',
     '/fop/send-reminder': 'Send Reminder',

@@ -34,6 +34,25 @@ const dmy = (iso: string | null) =>
     ? new Date(/^\d{4}-\d{2}-\d{2}$/.test(iso) ? `${iso}T00:00:00` : iso).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })
     : '—';
 
+/**
+ * What to do about a sponsor who is behind (decision 3 in docs/donation-cycle-use-cases.md):
+ * 1 old month → send a reminder, 2 → call the sponsor, 3 or more → think about a new sponsor.
+ */
+function NextStep({ behind, className }: { behind: number; className?: string }) {
+  if (!behind) return null;
+  const step =
+    behind >= 3
+      ? { text: 'Next: find a new sponsor?', cls: 'bg-rose-50 text-rose-700 ring-rose-200' }
+      : behind === 2
+        ? { text: 'Next: call the sponsor', cls: 'bg-orange-50 text-orange-700 ring-orange-200' }
+        : { text: 'Next: send a reminder', cls: 'bg-amber-50 text-amber-800 ring-amber-200' };
+  return (
+    <span className={cn('flex', className)}>
+      <span className={cn('inline-block rounded-full px-1.5 py-px text-[10px] font-semibold ring-1', step.cls)}>{step.text}</span>
+    </span>
+  );
+}
+
 function MonthPill({ state }: { state: OrphanTableRow['money']['month']['state'] }) {
   const s = {
     paid: ['Paid', 'bg-emerald-50 text-emerald-700 ring-emerald-200'],
@@ -328,6 +347,7 @@ export function OrphanTablePage() {
                           {r.money.monthsBehind ? (
                             <span className="block text-[11px] font-semibold text-rose-600">{r.money.monthsBehind} old month{r.money.monthsBehind === 1 ? '' : 's'} unpaid</span>
                           ) : null}
+                          <NextStep behind={r.money.monthsBehind} className="mt-0.5 justify-end" />
                           <span className="block text-[11px] text-gva-muted">Paid {year}: {pkr(r.money.paidThisYearPkr)}</span>
                         </td>
                         <td className="px-3 py-2.5 text-[12px]">
@@ -415,9 +435,12 @@ function ChildCard({
               {r.money.balancePkr ? pkr(r.money.balancePkr) : 'Nothing due'}
             </p>
             {r.money.monthsBehind ? (
-              <p className="text-[11px] font-semibold text-rose-600">
-                {r.money.monthsBehind} old month{r.money.monthsBehind === 1 ? '' : 's'} unpaid
-              </p>
+              <>
+                <p className="text-[11px] font-semibold text-rose-600">
+                  {r.money.monthsBehind} old month{r.money.monthsBehind === 1 ? '' : 's'} unpaid
+                </p>
+                <NextStep behind={r.money.monthsBehind} className="mt-0.5 justify-end" />
+              </>
             ) : (
               <p className="text-[11px] text-gva-muted">Paid {year}: {pkr(r.money.paidThisYearPkr)}</p>
             )}

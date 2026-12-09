@@ -142,29 +142,46 @@ export default function ProfileScreen() {
   const dash = '—';
 
   return (
-    <Page title="Profile" subtitle={donor?.sponsorCode ? `Sponsor ID ${donor.sponsorCode}` : 'Your account'} tab="profile">
-      <Box style={{ marginTop: 8, flexDirection: 'row', alignItems: 'center', gap: 14 }}>
-        <View style={{ width: 54, height: 54, borderRadius: 27, backgroundColor: colors.greenDeep, alignItems: 'center', justifyContent: 'center' }}>
-          <Text variant="h2" color={colors.white} style={font.bold}>
-            {initial}
-          </Text>
-        </View>
-        <View style={{ flex: 1 }}>
-          <Text variant="bodyStrong" style={font.bold} numberOfLines={1}>
-            {name}
-          </Text>
-          <Text variant="tiny" color={colors.muted} numberOfLines={1}>
-            {email}
-          </Text>
-          {memberSince ? (
-            <Text variant="tiny" color={colors.muted2} style={{ marginTop: 1 }}>
-              Member since {memberSince}
+    <Page
+      band
+      title="Profile"
+      subtitle={donor?.sponsorCode ? `Sponsor ID ${donor.sponsorCode}` : 'Your account'}
+      tab="profile"
+      bandExtra={
+        <View
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 14,
+            padding: 14,
+            borderRadius: 20,
+            backgroundColor: 'rgba(255,255,255,0.14)',
+            borderWidth: 1,
+            borderColor: 'rgba(255,255,255,0.22)',
+          }}
+        >
+          <View style={{ width: 54, height: 54, borderRadius: 27, backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center' }}>
+            <Text variant="h2" color={colors.greenDeep} style={font.bold}>
+              {initial}
             </Text>
-          ) : null}
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text variant="bodyStrong" color={colors.white} style={font.bold} numberOfLines={1}>
+              {name}
+            </Text>
+            <Text variant="tiny" color="rgba(255,255,255,0.85)" numberOfLines={1}>
+              {email}
+            </Text>
+            {memberSince ? (
+              <Text variant="tiny" color="rgba(255,255,255,0.7)" style={{ marginTop: 1 }}>
+                Member since {memberSince}
+              </Text>
+            ) : null}
+          </View>
         </View>
-      </Box>
-
-      <View style={{ flexDirection: 'row', gap: 10, marginTop: 12 }}>
+      }
+    >
+      <View style={{ flexDirection: 'row', gap: 10, marginTop: 16 }}>
         <Stat icon="users" label="Sponsored" value={donor ? String(donor.children.length) : dash} tone="green" />
         <Stat icon="coins" label="Total given" value={donor ? pkrShort(donor.totals?.paidPkr || 0) : dash} tone="blue" />
         <Stat icon="clock" label="Pending" value={donor ? String(donor.requests?.pending || 0) : dash} tone="orange" />

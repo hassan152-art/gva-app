@@ -6,7 +6,7 @@
  * pending requests, and more children to sponsor.
  */
 import { useCallback, useState } from 'react';
-import { Pressable, RefreshControl, ScrollView, View } from 'react-native';
+import { Image, Pressable, RefreshControl, ScrollView, View } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { api } from '../../api/client';
 import { useAuth } from '../../hooks/useAuth';
@@ -30,6 +30,8 @@ import {
 } from '../../components/donor/Kit';
 import { colors } from '../../theme/tokens';
 import { pkr, useCachedState } from '../../lib/donorApp';
+
+const LOGO_MARK = require('../../../assets/logo-mark.png');
 
 /** Horizontal carousel of children without a sponsor. */
 function Waiting({ items, onOpen, onAll }) {
@@ -198,8 +200,8 @@ export default function HomeScreen() {
         tab="home"
         refreshControl={refresh}
         right={
-          <View style={{ width: 42, height: 42, borderRadius: 14, backgroundColor: 'rgba(255,255,255,0.18)', alignItems: 'center', justifyContent: 'center' }}>
-            <Icon name="heart" size={22} color={colors.white} strokeWidth={2} />
+          <View style={{ width: 46, height: 46, borderRadius: 15, backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center' }}>
+            <Image source={LOGO_MARK} style={{ width: 34, height: 34 }} resizeMode="contain" accessibilityLabel="Gaza Virtual Adoption" />
           </View>
         }
         bandExtra={

@@ -49,13 +49,18 @@ export type GazaChild = {
   listName: string | null;
   sponsorPaid: 'paid' | 'partial' | 'unpaid';
   handedOver: boolean;
+  /** Days since the sponsor's money came in, while not handed over yet. */
+  daysWaiting: number | null;
+  /** Waiting longer than the hand-over limit (10 days). */
+  late: boolean;
 };
 
 export type GazaMonth = {
   year: number;
   month: number;
   monthLabel: string;
-  counts: { total: number; handedOver: number; sponsorPaid: number };
+  counts: { total: number; handedOver: number; sponsorPaid: number; late: number };
+  handoverDays: number;
   children: GazaChild[];
 };
 

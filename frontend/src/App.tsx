@@ -54,6 +54,7 @@ const KafalatReportPage = lazy(() =>
     default: m.KafalatReportPage,
   })),
 );
+const TasksPage = lazy(() => import('@/pages/organization/TasksPage').then((m) => ({ default: m.TasksPage })));
 const OrphanTablePage = lazy(() =>
   import('@/pages/organization/OrphanTablePage').then((m) => ({ default: m.OrphanTablePage })),
 );
@@ -200,6 +201,7 @@ export default function App() {
             />
             <Route path="organization/kafalat" element={<KafalatReportPage />} />
             <Route path="organization/orphan-table" element={<OrphanTablePage />} />
+            <Route path="organization/tasks" element={<TasksPage />} />
             <Route path="gaza/handover" element={<GazaHandoverPage />} />
 
             <Route path="fop/sponsors" element={<FopSponsorsPage />} />

@@ -82,11 +82,12 @@ export function GazaHandoverPage() {
         </div>
       </div>
 
-      <div className="grid grid-cols-3 gap-3">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         {[
           { label: 'Sponsored children', value: c?.total, tone: 'text-gva-ink' },
           { label: "Sponsor's money in", value: c?.sponsorPaid, tone: 'text-sky-700' },
           { label: 'Handed over (proof)', value: c?.handedOver, tone: 'text-emerald-700' },
+          { label: `Late (over ${data?.handoverDays ?? 10} days)`, value: c?.late, tone: c?.late ? 'text-rose-700' : 'text-gva-ink' },
         ].map((t) => (
           <div key={t.label} className="rounded-xl border border-gva-hairline bg-gva-surface p-3">
             <p className="text-xs text-gva-muted">{t.label}</p>
@@ -144,8 +145,15 @@ export function GazaHandoverPage() {
                   ch.sponsorPaid === 'paid' ? 'bg-sky-50 text-sky-700 ring-sky-200' : 'bg-slate-50 text-slate-500 ring-slate-200',
                 )}
               >
-                {ch.sponsorPaid === 'paid' ? 'Sponsor paid' : ch.sponsorPaid === 'partial' ? 'Sponsor paid part' : 'Sponsor not paid yet'}
+                {ch.sponsorPaid === 'paid' ? 'Sponsor paid' : ch.sponsorPaid === 'partial' ? 'Sponsor paid part · wait' : 'Sponsor not paid yet'}
               </span>
+              {ch.late ? (
+                <span className="rounded-full bg-rose-50 px-2 py-0.5 text-[11px] font-semibold text-rose-700 ring-1 ring-rose-200">
+                  Late · paid {ch.daysWaiting} days ago
+                </span>
+              ) : ch.daysWaiting != null ? (
+                <span className="text-[11px] text-gva-muted">paid {ch.daysWaiting === 0 ? 'today' : `${ch.daysWaiting} days ago`}</span>
+              ) : null}
               {ch.handedOver ? (
                 <div className="flex items-center gap-2">
                   {proofsFor(ch.id).map((p) => (

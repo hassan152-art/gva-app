@@ -11,7 +11,8 @@ import { useAuth } from '../../hooks/useAuth';
 import { Text } from '../../components/Text';
 import { Icon } from '../../components/Icon';
 import { Button } from '../../components/ui';
-import { Box, ChildPhoto, ErrorNote, Loading, Page, StatusPill, font, shadow } from '../../components/donor/Kit';
+import { Box, ChildPhoto, ErrorNote, Loading, Page, SectionLabel, StatusPill, font, shadow } from '../../components/donor/Kit';
+import { ChildUpdate } from '../../components/donor/ChildUpdate';
 import { colors, layout } from '../../theme/tokens';
 import { pkr, setAfterLogin } from '../../lib/donorApp';
 
@@ -153,6 +154,15 @@ export default function OrphanDetail() {
               </Box>
             )}
           </View>
+
+          {c.isMine && c.updates?.length ? (
+            <>
+              <SectionLabel icon="note">From {String(c.name).split(' ')[0]}</SectionLabel>
+              {c.updates.map((u) => (
+                <ChildUpdate key={u.id} update={u} />
+              ))}
+            </>
+          ) : null}
 
           <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center', marginTop: 18 }}>
             <Icon name="lock" size={13} color={colors.muted2} />

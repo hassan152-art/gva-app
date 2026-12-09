@@ -203,6 +203,21 @@ export default function GiveScreen() {
 
   const step = !selected.size || !months.size ? 0 : !slip ? 1 : 2;
   const title = kind === 'sponsorship' ? 'Sponsor this child' : 'Pay monthly donation';
+
+  // Nothing to pay for yet: show only the next step, not months and bank details.
+  if (loaded && kind === 'payment' && !children.length && !error) {
+    return (
+      <Page title={title} subtitle="For the children you sponsor" back tab="donations">
+        <Empty
+          icon="heart"
+          title="You don't sponsor a child yet"
+          text="Choose a child first. After our team approves it, you can pay the monthly donation here."
+          action={<Button label="See children waiting" icon="heart" onPress={() => router.navigate('/orphans/all')} />}
+        />
+      </Page>
+    );
+  }
+
   return (
     <Page title={title} subtitle="Send the money, then upload the slip" back tab={kind === 'sponsorship' ? 'children' : 'donations'}>
       <Box style={{ marginTop: 8, paddingVertical: 12 }}>
@@ -459,7 +474,7 @@ export default function GiveScreen() {
       <View style={{ flexDirection: 'row', gap: 6, justifyContent: 'center', marginTop: 10 }}>
         <Icon name="shield" size={13} color={colors.muted} />
         <Text variant="tiny" color={colors.muted} style={{ textAlign: 'center', flexShrink: 1 }}>
-          Our team checks every slip. {kind === 'sponsorship' ? 'Once approved, the child is added to your account.' : 'Once approved, the months show as paid.'}
+          Our team checks every slip. {kind === 'sponsorship' ? 'Once approved, the child is added to your account.' : 'Once approved, the months show as paid. Extra money first pays any older unpaid months, then the next months.'}
         </Text>
       </View>
       <Pressable onPress={() => Linking.openURL('https://gazavirtualadoption.org')} style={{ marginTop: 6 }}>

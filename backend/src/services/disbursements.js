@@ -96,6 +96,9 @@ export async function deleteDisbursement(id, { userId, isAdmin }) {
  * with whether the sponsor's money for that month is in, and whether a
  * receiving proof was already uploaded.
  */
+/** Days allowed between the sponsor's money coming in and the hand-over photo (decision 6). */
+export const HANDOVER_DAYS = 10;
+
 export async function gazaMonthList({ year, month, q, list, only }) {
   const params = [year, month];
   const where = ["o.record_kind = 'orphan'", 'o.roster_sponsor_code IS NOT NULL'];
@@ -115,6 +118,8 @@ export async function gazaMonthList({ year, month, q, list, only }) {
             (SELECT COALESCE(sum(a.amount_pkr::numeric / greatest(cardinality(a.months), 1)), 0)::int
                FROM kafalat_donations a
               WHERE a.orphan_id = o.id AND a.status <> 'rejected' AND a.year = $1 AND $2 = ANY(a.months)) AS paid,
+            (SELECT max(a.submitted_at) FROM kafalat_donations a
+              WHERE a.orphan_id = o.id AND a.status <> 'rejected' AND a.year = $1 AND $2 = ANY(a.months)) AS paid_at,
             (SELECT count(*)::int FROM orphan_disbursements d WHERE d.orphan_id = o.id AND d.year = $1 AND d.month = $2) AS proofs
        FROM orphans o
        LEFT JOIN kafalat_invoices i ON i.orphan_id = o.id AND i.year = $1 AND i.month = $2
@@ -126,6 +131,9 @@ export async function gazaMonthList({ year, month, q, list, only }) {
   const children = rows.map((r) => {
     const net = r.net ?? KAFALAT.monthlyPkr;
     const sponsorPaid = r.paid >= Math.round(net * PAID_RATIO) ? 'paid' : r.paid > 0 ? 'partial' : 'unpaid';
+    const handedOver = r.proofs > 0;
+    // Decision 6: hand over within HANDOVER_DAYS of the sponsor's money coming in.
+    const daysWaiting = sponsorPaid === 'paid' && !handedOver && r.paid_at ? Math.max(0, Math.floor((Date.now() - new Date(r.paid_at).getTime()) / 86400000)) : null;
     return {
       id: String(r.id),
       code: r.code,
@@ -137,14 +145,18 @@ export async function gazaMonthList({ year, month, q, list, only }) {
       photoUrl: r.photo_url || r.poster_url || null,
       listName: (r.list_name || '').trim() || null,
       sponsorPaid,
-      handedOver: r.proofs > 0,
+      handedOver,
+      daysWaiting,
+      late: daysWaiting != null && daysWaiting > HANDOVER_DAYS,
     };
   });
   const READY = { paid: 0, partial: 1, unpaid: 2 };
   const filtered =
     only === 'todo'
-      ? // money already in from the sponsor = ready to hand over, so those come first
-        children.filter((c) => !c.handedOver).sort((a, b) => READY[a.sponsorPaid] - READY[b.sponsorPaid])
+      ? // late ones first, then money already in from the sponsor (ready to hand over)
+        children
+          .filter((c) => !c.handedOver)
+          .sort((a, b) => Number(b.late) - Number(a.late) || READY[a.sponsorPaid] - READY[b.sponsorPaid] || (b.daysWaiting ?? -1) - (a.daysWaiting ?? -1))
       : only === 'done'
         ? children.filter((c) => c.handedOver)
         : children;
@@ -156,7 +168,9 @@ export async function gazaMonthList({ year, month, q, list, only }) {
       total: children.length,
       handedOver: children.filter((c) => c.handedOver).length,
       sponsorPaid: children.filter((c) => c.sponsorPaid === 'paid').length,
+      late: children.filter((c) => c.late).length,
     },
+    handoverDays: HANDOVER_DAYS,
     children: filtered,
   };
 }

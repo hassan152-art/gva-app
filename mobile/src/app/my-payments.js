@@ -17,6 +17,7 @@ import { colors } from '../theme/tokens';
 import { fmtDate, useCachedState, viewUrl } from '../lib/donorApp';
 import { toDriveThumbnailUrl } from '../lib/driveMedia';
 import { mediaUri } from '../lib/orphanMedia';
+import { OrphanTaskCard } from '../components/OrphanTaskCard';
 
 const STATE = {
   received: { label: 'Received', bg: '#EAF7EF', fg: '#0C7A44', icon: 'check' },
@@ -100,11 +101,20 @@ export default function MyPaymentsScreen() {
   const [tab, setTab] = useState('months');
   const [data, setData] = useCachedState(`orphan-statement:${user?.id}`);
   const [tickets, setTickets] = useCachedState(`orphan-tickets:${user?.id}`);
+  const [tasks, setTasks] = useCachedState(`orphan-tasks:${user?.id}`);
   const [error, setError] = useState(null);
+
+  const loadTasks = useCallback(() => {
+    api
+      .orphanTasks()
+      .then(setTasks)
+      .catch(() => {});
+  }, [setTasks]);
 
   useFocusEffect(
     useCallback(() => {
       setError(null);
+      loadTasks();
       api
         .orphanStatement()
         .then(setData)
@@ -113,11 +123,14 @@ export default function MyPaymentsScreen() {
         .tickets()
         .then(setTickets)
         .catch(() => {});
-    }, [setData, setTickets]),
+    }, [setData, setTickets, loadTasks]),
   );
 
   const child = data?.child;
   const ticketList = tickets?.tickets || [];
+  const taskList = tasks?.tasks || [];
+  const tasksToDo = taskList.filter((t) => t.status === 'open' || t.status === 'returned').length;
+  const sponsor = data?.sponsor;
 
   return (
     <Page
@@ -163,10 +176,22 @@ export default function MyPaymentsScreen() {
         ) : null
       }
     >
+      {sponsor ? (
+        <View style={{ marginTop: 14, flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colors.tint2 || '#F1FAF4', borderRadius: 16, padding: 12 }}>
+          <View style={{ width: 34, height: 34, borderRadius: 11, backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center' }}>
+            <Icon name="heart" size={17} color={colors.heart} strokeWidth={2.2} />
+          </View>
+          <Text variant="caption" color={colors.ink} style={{ flex: 1 }}>
+            Your sponsor is <Text variant="caption" style={font.bold}>{sponsor.firstName}</Text>
+            {sponsor.city ? ` from ${sponsor.city}` : ''}
+          </Text>
+        </View>
+      ) : null}
       <ErrorNote message={error} />
       <Tabs
         items={[
           { key: 'months', label: 'My months' },
+          { key: 'tasks', label: `Tasks${tasksToDo ? ` (${tasksToDo})` : ''}` },
           { key: 'help', label: `Complaints${ticketList.length ? ` (${ticketList.length})` : ''}` },
         ]}
         value={tab}
@@ -182,6 +207,17 @@ export default function MyPaymentsScreen() {
             <Empty icon="calendar" title="Nothing yet" text="When your sponsor pays and the team hands over the money, every month shows here with a photo." />
           ) : (
             (data?.months || []).map((m) => <MonthRow key={`${m.year}-${m.month}`} m={m} />)
+          )}
+        </>
+      ) : tab === 'tasks' ? (
+        <>
+          <SectionLabel icon="note">Tasks from the team</SectionLabel>
+          {!tasks ? (
+            <Loading count={2} />
+          ) : taskList.length === 0 ? (
+            <Empty icon="note" title="No tasks" text="When the team asks you for a letter, a school result or a photo, it shows here." />
+          ) : (
+            taskList.map((t) => <OrphanTaskCard key={`${t.id}-${t.status}`} task={t} onSaved={loadTasks} />)
           )}
         </>
       ) : (

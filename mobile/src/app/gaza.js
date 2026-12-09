@@ -32,7 +32,7 @@ function lastMonths(n = 4) {
 
 const SPONSOR = {
   paid: ['Sponsor paid', '#EEF4FF', '#1D4ED8'],
-  partial: ['Sponsor paid part', '#FFF7ED', '#C2410C'],
+  partial: ['Sponsor paid part · wait', '#FFF7ED', '#C2410C'],
   unpaid: ['Sponsor not paid yet', '#F1F4F6', '#4B5563'],
 };
 
@@ -326,12 +326,19 @@ export default function GazaScreen() {
                   <Text variant="tiny" color={colors.muted} numberOfLines={1}>
                     {[ch.code, ch.guardian && `Guardian: ${ch.guardian}`, ch.location].filter(Boolean).join(' · ')}
                   </Text>
-                  <View style={{ flexDirection: 'row', marginTop: 6 }}>
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>
                     <View style={{ backgroundColor: s[1], borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2 }}>
                       <Text variant="tiny" color={s[2]} style={font.bold}>
                         {s[0]}
                       </Text>
                     </View>
+                    {ch.late ? (
+                      <View style={{ backgroundColor: '#FEE2E2', borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2 }}>
+                        <Text variant="tiny" color="#B91C1C" style={font.bold}>
+                          Late · {ch.daysWaiting} days
+                        </Text>
+                      </View>
+                    ) : null}
                   </View>
                 </View>
                 {ch.handedOver ? (

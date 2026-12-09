@@ -11,7 +11,8 @@
 import { query, queryOne, withTransaction } from '../db/index.js';
 import { resolveMediaPreviewUrl } from '../utils/driveMedia.js';
 import { KAFALAT, MONTH_NAMES } from './kafalat.js';
-import { createInvoices, sponsorLedger } from './invoices.js';
+import { createInvoices, sponsorInvoices, sponsorLedger } from './invoices.js';
+import { sponsorUpdates } from './orphanTasks.js';
 
 function fail(status, message) {
   const err = new Error(message);
@@ -116,6 +117,8 @@ export async function publicOrphan(id, userId = null) {
     monthlyPkr: KAFALAT.monthlyPkr,
     available: !o.roster_sponsor_code || (await placeholderCodes()).has(o.roster_sponsor_code),
     isMine: Boolean(mine),
+    // Letters, results and photos from the child — only for the child's own sponsor.
+    updates: mine ? await sponsorUpdates(o.id) : [],
     myRequest: myRequest ? { id: String(myRequest.id), status: myRequest.status } : null,
     ...photoOf(o),
   };
@@ -242,6 +245,63 @@ async function ensureSponsorFor(c, userId) {
 }
 
 /** Write one receipt + per child-month donation rows (amount split evenly). */
+/**
+ * How one payment is shared out (decision 1 in docs/donation-cycle-use-cases.md):
+ *   1. the months the donor ticked, up to what each still owes;
+ *   2. then the sponsor's oldest unpaid months (arrears), oldest first;
+ *   3. anything still left pays the next months in advance (full months, child by child);
+ *      a last piece smaller than a month is added to the final advance month.
+ * Every rupee lands somewhere and the parts always add up to the amount.
+ */
+export function splitPayment({ amount, selected, invoices, monthly = KAFALAT.monthlyPkr }) {
+  const key = (x) => `${x.orphanId}|${x.year}|${x.month}`;
+  const due = new Map(invoices.map((i) => [key(i), i.balancePkr]));
+  const open = invoices.filter((i) => i.balancePkr > 0);
+  const parts = new Map();
+  const add = (slot, amt) => {
+    if (amt <= 0) return;
+    const k = key(slot);
+    const p = parts.get(k) || { orphanId: slot.orphanId, code: slot.code, name: slot.name, year: slot.year, month: slot.month, amount: 0 };
+    p.amount += amt;
+    parts.set(k, p);
+  };
+  let left = amount;
+  const picked = new Set(selected.map(key));
+  for (const s of selected) {
+    if (left <= 0) break;
+    // A ticked month with no invoice yet (paying ahead) still owes a full month.
+    const owed = due.has(key(s)) ? due.get(key(s)) : monthly;
+    const take = Math.min(left, owed);
+    add(s, take);
+    left -= take;
+  }
+  for (const inv of open) {
+    if (left <= 0) break;
+    if (picked.has(key(inv))) continue;
+    const take = Math.min(left, inv.balancePkr);
+    add({ orphanId: String(inv.orphanId), code: inv.childCode, name: inv.childName, year: inv.year, month: inv.month }, take);
+    left -= take;
+  }
+  if (left > 0 && selected.length) {
+    const kids = [...new Map(selected.map((s) => [s.orphanId, s])).values()];
+    const lastIdx = Math.max(...selected.map((s) => s.year * 12 + (s.month - 1)));
+    let idx = lastIdx;
+    let last = selected[selected.length - 1];
+    while (left >= monthly) {
+      idx += 1;
+      for (const k of kids) {
+        if (left < monthly) break;
+        last = { ...k, year: Math.floor(idx / 12), month: (idx % 12) + 1 };
+        add(last, monthly);
+        left -= monthly;
+      }
+    }
+    add(last, left);
+    left = 0;
+  }
+  return [...parts.values()];
+}
+
 async function recordMoney(c, { code, user, orphanIds, year, months, amount, slipUrl, note, when, adminId, bank }) {
   const { rows: [{ n }] } = await c.query("SELECT nextval('kafalat_receipt_no_seq') AS n");
   const receiptNo = `RCPT-${n}`;
@@ -252,22 +312,19 @@ async function recordMoney(c, { code, user, orphanIds, year, months, amount, sli
     [receiptNo, code, user.full_name, user.phone, amount, when, bank, slipUrl, note, adminId],
   );
   const { rows: kids } = await c.query('SELECT id, code, name_en, name_ar FROM orphans WHERE id = ANY($1::bigint[])', [orphanIds]);
-  const parts = kids.length * months.length;
-  let left = amount;
-  let i = 0;
-  for (const k of kids) {
-    for (const m of months) {
-      i += 1;
-      const share = i === parts ? left : Math.floor(amount / parts);
-      left -= share;
-      await c.query(
-        `INSERT INTO kafalat_donations (orphan_id, orphan_code, orphan_name, sponsor_code, sponsor_name, sponsor_phone,
-                                        year, months, amount_pkr, submitted_at, attachment_urls, note, status, source, bank, receipt_id)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,'verified','online_form',$13,$14)`,
-        [k.id, k.code, k.name_en || k.name_ar, code, user.full_name, user.phone, year, [m], share, when, slipUrl,
-         note || `Mobile app · ${receiptNo}`, bank, receipt.id],
-      );
-    }
+  const shares = splitPayment({
+    amount,
+    selected: kids.flatMap((k) => months.map((m) => ({ orphanId: String(k.id), code: k.code, name: k.name_en || k.name_ar, year, month: m }))),
+    invoices: await sponsorInvoices(code, c),
+  });
+  for (const p of shares) {
+    await c.query(
+      `INSERT INTO kafalat_donations (orphan_id, orphan_code, orphan_name, sponsor_code, sponsor_name, sponsor_phone,
+                                      year, months, amount_pkr, submitted_at, attachment_urls, note, status, source, bank, receipt_id)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,'verified','online_form',$13,$14)`,
+      [p.orphanId, p.code, p.name, code, user.full_name, user.phone, p.year, [p.month], p.amount, when, slipUrl,
+       note || `Mobile app · ${receiptNo}`, bank, receipt.id],
+    );
   }
   return { receiptId: receipt.id, receiptNo };
 }

@@ -239,6 +239,7 @@ export const api = {
     request('/auth/login', { method: 'POST', body: { email, password } }),
   register: (payload) => request('/auth/register', { method: 'POST', body: payload }),
   helpChat: (message) => request('/app/help-chat', { method: 'POST', body: { message } }),
+  forgotPassword: (email, whatsapp) => request('/auth/forgot-password', { method: 'POST', body: { email, whatsapp } }),
   googleLogin: (idToken) => request('/auth/google', { method: 'POST', body: { idToken } }),
   me: () => request('/auth/me'),
   changePassword: (payload) =>

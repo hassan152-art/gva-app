@@ -209,7 +209,8 @@ export async function login(
     res = await fetch(`${API_BASE}/auth/login`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email, password }),
+      // portal: 'admin' — the server lets only the GVA team (admin) into this website.
+      body: JSON.stringify({ email, password, portal: 'admin' }),
     });
   } catch {
     throw new Error('Unable to reach the server. Check your connection and try again.');

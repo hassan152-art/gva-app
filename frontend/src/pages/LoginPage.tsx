@@ -1,7 +1,7 @@
 import { Eye, EyeOff } from 'lucide-react';
 import { LoginFormAlert } from '@/components/LoginFormAlert';
 import { useState, type FormEvent } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { LogoLockup } from '@/components/LogoLockup';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -32,7 +32,12 @@ export function LoginPage() {
   const [reveal, setReveal] = useState(false);
   const [remember, setRemember] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [formError, setFormError] = useState<string | null>(null);
+  const location = useLocation();
+  const [formError, setFormError] = useState<string | null>(() =>
+    (location.state as { notAdmin?: boolean } | null)?.notAdmin
+      ? 'This website is only for the GVA team. Donors, please sign in to the GVA mobile app.'
+      : null,
+  );
   const [fieldErrors, setFieldErrors] = useState<LoginFieldErrors>({});
 
   async function onSubmit(e: FormEvent) {

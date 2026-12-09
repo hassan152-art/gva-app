@@ -16,11 +16,21 @@ export function createAdminSponsor(payload: {
   email: string;
   phone?: string;
   role?: string;
+  password?: string;
 }): Promise<{ sponsor: AdminSponsor; tempPassword: string; message: string }> {
   return apiRequest('/admin/sponsors', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),
+  });
+}
+
+/** Set a new password for an app user (empty = the server makes one). Shown only in this response. */
+export function setAdminUserPassword(id: string, password?: string): Promise<{ password: string; email: string; message: string }> {
+  return apiRequest(`/admin/sponsors/${encodeURIComponent(id)}/password`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ password: password || undefined }),
   });
 }
 

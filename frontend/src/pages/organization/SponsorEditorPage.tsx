@@ -10,6 +10,7 @@ import {
 } from '@/components/organization/EntityEditorShell';
 import { Input } from '@/components/ui/input';
 import { createAdminSponsor, getAdminSponsor, updateAdminSponsor } from '@/lib/adminApi';
+import { UserPasswordPanel } from '@/components/organization/UserPasswordPanel';
 
 const TABS = [
   { id: 'profile', label: 'Profile', icon: <User className="h-4 w-4" /> },
@@ -27,7 +28,9 @@ export function SponsorEditorPage() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
-  const [form, setForm] = useState({ fullName: '', email: '', phone: '', role: 'sponsor' });
+  const [form, setForm] = useState({ fullName: '', email: '', phone: '', role: 'sponsor', password: '' });
+  /** After "Add": the login to send, shown until the admin leaves the page. */
+  const [created, setCreated] = useState<{ email: string; password: string } | null>(null);
 
   const load = useCallback(async () => {
     if (isNew) return;
@@ -39,6 +42,7 @@ export function SponsorEditorPage() {
         email: res.sponsor.email,
         phone: res.sponsor.phone ?? '',
         role: res.sponsor.role || 'sponsor',
+        password: '',
       });
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not load sponsor');
@@ -72,9 +76,10 @@ export function SponsorEditorPage() {
           email: form.email.trim(),
           phone: form.phone.trim() || undefined,
           role: form.role,
+          password: form.password.trim() || undefined,
         });
-        setMessage(`Created. Temp password: ${res.tempPassword}`);
-        window.setTimeout(() => navigate(listPath), 1200);
+        setCreated({ email: res.sponsor.email, password: res.tempPassword });
+        setMessage('Account created. Send the login below to the person — the password is shown only now.');
       } else {
         await updateAdminSponsor(id!, {
           fullName: form.fullName.trim(),
@@ -118,6 +123,28 @@ export function SponsorEditorPage() {
         <p className="mb-4 text-sm text-gva-green-deep" role="status">
           {message}
         </p>
+      ) : null}
+
+      {created ? (
+        <div className="mb-4 rounded-xl border border-gva-green/40 bg-gva-tint p-4">
+          <p className="text-[11px] font-semibold uppercase tracking-wide text-gva-muted">Login (shown only now)</p>
+          <p className="mt-1 font-mono text-sm text-gva-ink">Email: {created.email}</p>
+          <p className="font-mono text-lg font-bold tracking-wider text-gva-ink">Password: {created.password}</p>
+          <div className="mt-2 flex gap-2 text-xs font-semibold">
+            <button
+              type="button"
+              onClick={() => void navigator.clipboard.writeText(`GVA app login
+Email: ${created.email}
+Password: ${created.password}`)}
+              className="rounded-md border border-gva-hairline bg-gva-surface px-2.5 py-1.5"
+            >
+              Copy
+            </button>
+            <button type="button" onClick={() => navigate(listPath)} className="rounded-md bg-gva-green px-2.5 py-1.5 text-white">
+              Done
+            </button>
+          </div>
+        </div>
       ) : null}
 
       {activeTab === 'profile' ? (
@@ -182,8 +209,27 @@ export function SponsorEditorPage() {
                   className="bg-gva-canvas/80"
                 />
               </div>
+              {isNew ? (
+                <div>
+                  <FieldLabel htmlFor="password">Password</FieldLabel>
+                  <Input
+                    id="password"
+                    value={form.password}
+                    onChange={(e) => setForm((f) => ({ ...f, password: e.target.value }))}
+                    placeholder="Leave empty to make one automatically"
+                    autoComplete="new-password"
+                    className="bg-gva-canvas/80"
+                  />
+                  <p className="mt-1 text-xs text-gva-muted">At least 8 characters, with a number.</p>
+                </div>
+              ) : null}
             </FormGrid>
           </FormSection>
+          {!isNew && id ? (
+            <FormSection title="Password">
+              <UserPasswordPanel userId={id} email={form.email} phone={form.phone} name={form.fullName} />
+            </FormSection>
+          ) : null}
         </>
       ) : null}
 

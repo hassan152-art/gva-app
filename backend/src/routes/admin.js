@@ -133,11 +133,26 @@ router.get(
   }),
 );
 
+/**
+ * A password the admin typed (at least 8 characters, with a number), or a new
+ * easy-to-read one when left empty. Returned once so the admin can send it.
+ */
+function choosePassword(typed) {
+  const p = typed === undefined || typed === null ? '' : String(typed);
+  if (!p.trim()) {
+    // Easy to read out on WhatsApp: Gaza + 6 digits, e.g. Gaza482913
+    return { password: `Gaza${String(randomInt(0, 1000000)).padStart(6, '0')}` };
+  }
+  if (p.length < 8 || !/\d/.test(p)) return { error: 'Password must be at least 8 characters, with a number' };
+  if (p.length > 72) return { error: 'Password is too long' };
+  return { password: p };
+}
+
 /** POST /admin/sponsors */
 router.post(
   '/sponsors',
   asyncRoute(async (req, res) => {
-    const { fullName, email, phone, role = 'sponsor' } = req.body || {};
+    const { fullName, email, phone, role = 'sponsor', password: typedPassword } = req.body || {};
     if (!fullName || String(fullName).trim().length < 2) {
       return res.status(422).json({ error: 'Enter the sponsor’s full name' });
     }
@@ -151,7 +166,9 @@ router.post(
     const existing = await queryOne('SELECT id FROM users WHERE email = $1', [normalised]);
     if (existing) return res.status(409).json({ error: 'Email already in use' });
 
-    const tempPassword = `Gva!${randomBytes(4).toString('hex')}9`;
+    const chosen = choosePassword(typedPassword);
+    if (chosen.error) return res.status(422).json({ error: chosen.error });
+    const tempPassword = chosen.password;
     const hash = await bcrypt.hash(tempPassword, 10);
     const name = String(fullName).trim();
     const row = await queryOne(
@@ -198,6 +215,27 @@ router.patch(
       [name, normalised, phone !== undefined ? String(phone).trim() : current.phone, name.charAt(0).toUpperCase(), id, nextRole],
     );
     res.json({ sponsor: sponsorRow(row), message: 'Sponsor updated' });
+  }),
+);
+
+/**
+ * POST /admin/sponsors/:id/password { password? }
+ * Set a new password for a donor / Gaza team / admin account (e.g. they forgot it).
+ * Old passwords are stored locked (hashed), so nobody can read them — the admin sets
+ * a new one instead, and it is shown in this response only.
+ */
+router.post(
+  '/sponsors/:id/password',
+  asyncRoute(async (req, res) => {
+    const id = Number.parseInt(req.params.id, 10);
+    const row = await queryOne('SELECT id, role, email, full_name, phone FROM users WHERE id = $1', [id]);
+    if (!row) return res.status(404).json({ error: 'Not found' });
+    if (row.role === 'orphan') return res.status(422).json({ error: 'Children sign in with a PIN — make a new PIN in the Orphan Table' });
+    const chosen = choosePassword(req.body?.password);
+    if (chosen.error) return res.status(422).json({ error: chosen.error });
+    const hash = await bcrypt.hash(chosen.password, 10);
+    await query('UPDATE users SET password_hash = $1 WHERE id = $2', [hash, id]);
+    res.json({ password: chosen.password, email: row.email, message: 'New password saved — the old one no longer works' });
   }),
 );
 

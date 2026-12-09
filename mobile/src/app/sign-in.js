@@ -105,7 +105,7 @@ export default function SignInScreen() {
             </Text>
           </Pressable>
         </View>
-        <Pressable onPress={() => router.push('/sign-up')} hitSlop={8}>
+        <Pressable onPress={() => router.push('/forgot-password')} hitSlop={8}>
           <Text variant="label" color={colors.green} style={{ fontSize: 15 }}>
             Forgot password?
           </Text>

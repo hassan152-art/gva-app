@@ -4,6 +4,7 @@ import bcrypt from 'bcryptjs';
 import { query, queryOne } from '../db/index.js';
 import { signToken, requireAuth, asyncRoute } from '../lib/auth.js';
 import { userDto } from '../lib/dto.js';
+import { createTicket } from '../services/donorApp.js';
 
 const router = Router();
 
@@ -47,11 +48,15 @@ router.post(
   })
 );
 
-/** POST /auth/login */
+/**
+ * POST /auth/login { email, password, portal? }
+ * portal: 'admin' = the admin website, which only the GVA team (admin) may use.
+ * Donors and the Gaza team sign in to the mobile app instead.
+ */
 router.post(
   '/login',
   asyncRoute(async (req, res) => {
-    const { email, password } = req.body || {};
+    const { email, password, portal } = req.body || {};
     if (!email || !password) {
       return res.status(422).json({ error: 'Email and password are required' });
     }
@@ -61,8 +66,55 @@ router.post(
     if (!row || row.role === 'orphan' || !(await bcrypt.compare(password, row.password_hash))) {
       return res.status(401).json({ error: 'Incorrect email or password' });
     }
+    if (portal === 'admin' && row.role !== 'admin') {
+      return res.status(403).json({
+        error: 'This website is only for the GVA team. Donors, please sign in to the GVA mobile app.',
+        code: 'not_admin',
+      });
+    }
     res.json({ token: signToken(row), user: userDto(row) });
   })
+);
+
+/**
+ * POST /auth/forgot-password { email, whatsapp? }
+ * There is no email service, so a forgotten password goes to the team as a complaint
+ * ("Forgot password") in the portal; admin sets a new password in App Users and sends it
+ * on WhatsApp. The answer is the same whether or not the email has an account.
+ */
+const forgotAsked = new Map(); // email -> time of the last request (one per hour)
+router.post(
+  '/forgot-password',
+  asyncRoute(async (req, res) => {
+    const email = String(req.body?.email || '').trim().toLowerCase();
+    const whatsapp = String(req.body?.whatsapp || '').replace(/[^\d+]/g, '').slice(0, 20);
+    if (!EMAIL_RE.test(email)) return res.status(422).json({ error: 'Enter the email you signed up with' });
+    const done = { ok: true, message: 'Thank you. If this email has an account, our team will send you a new password on WhatsApp soon.' };
+    const last = forgotAsked.get(email);
+    if (last && Date.now() - last < 60 * 60 * 1000) return res.json(done);
+    forgotAsked.set(email, Date.now());
+
+    const row = await queryOne("SELECT id, phone FROM users WHERE email = $1 AND role IN ('sponsor', 'gaza_team')", [email]);
+    if (row) {
+      const open = await queryOne(
+        `SELECT 1 FROM support_tickets WHERE user_id = $1 AND subject = 'Forgot password' AND status NOT IN ('resolved', 'closed')`,
+        [row.id],
+      );
+      if (!open) {
+        const phone = whatsapp || row.phone || 'not given';
+        await createTicket(
+          row.id,
+          {
+            category: 'account',
+            subject: 'Forgot password',
+            message: `I forgot my password. Please set a new one and send it to my WhatsApp: ${phone}.\n\n(Admin: App Users → this person → Edit → Password → Make new password → Send on WhatsApp.)`,
+          },
+          null,
+        );
+      }
+    }
+    res.json(done);
+  }),
 );
 
 /**

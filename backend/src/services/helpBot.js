@@ -160,9 +160,9 @@ export async function helpReply({ message, userId = null }) {
     case 'pin':
       return {
         reply:
-          'Donors sign in with email and password (or Google).\n\nChildren and guardians sign in with the orphan code (like OR575) and a 6-digit PIN. The PIN is sent by our team on WhatsApp. Lost the PIN or forgot your password? Make a complaint and the team will help.',
+          'Donors sign in with email and password (or Google).\n\nChildren and guardians sign in with the orphan code (like OR575) and a 6-digit PIN. The PIN is sent by our team on WhatsApp.\n\nForgot your password? Tap “Forgot password?” on the sign-in screen — our team will send you a new one on WhatsApp. Lost the PIN? Ask the team.',
         chips: ['Talk to the team'],
-        actions: [u ? complaint : signIn],
+        actions: [u ? complaint : { label: 'Forgot password', to: '/forgot-password' }],
       };
 
     case 'human':
